@@ -24,9 +24,9 @@ module Data.Nat.Dependent.Properties (
     minusZeroR,
     minusDiag,
     leRefl,
-    leTrans,
+    leTrans (..),
     leAntisym,
-    leSuccR,
+    leSuccR (..),
     invLESucc,
     decLE,
 ) where

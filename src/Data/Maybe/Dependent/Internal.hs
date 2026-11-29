@@ -5,15 +5,15 @@
 -- | Certified total operations on 'Maybe' values.
 module Data.Maybe.Dependent.Internal (
     Maybe (..),
-    maybe,
-    fromMaybe,
-    isJust,
-    isNothing,
-    fmapMaybe,
-    maybeToList,
-    listToMaybe,
+    maybe (..),
+    fromMaybe (..),
+    isJust (..),
+    isNothing (..),
+    fmapMaybe (..),
+    maybeToList (..),
+    listToMaybe (..),
     mapMaybe,
-    catMaybes,
+    catMaybes (..),
 ) where
 
 import Prelude (Bool (..), Maybe (..))

@@ -4,18 +4,18 @@
 
 -- | Certified total operations on ordinary Haskell lists.
 module Data.List.Dependent (
-    size,
+    size (..),
     lengthNat,
     (++),
-    append,
+    append (..),
     map,
     List.foldr,
     zip,
     zipWith,
     reverse,
-    shunt,
-    reverseShunt,
-    takeSize,
+    shunt (..),
+    reverseShunt (..),
+    takeSize (..),
 ) where
 
 import Data.Nat.Dependent (Nat (..))

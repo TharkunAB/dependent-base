@@ -9,15 +9,15 @@ certified total arithmetic operations.
 module Data.Nat.Dependent.Internal (
     Nat (..),
     Size,
-    plus,
-    mul,
-    minus,
-    minSize,
-    minNat,
-    maxNat,
-    eqSize,
-    eqNat,
-    compareNat,
+    plus (..),
+    mul (..),
+    minus (..),
+    minSize (..),
+    minNat (..),
+    maxNat (..),
+    eqSize (..),
+    eqNat (..),
+    compareNat (..),
 ) where
 
 import Control.Exception (ArithException (Underflow), throw)

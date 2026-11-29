@@ -14,7 +14,7 @@ module Data.Type.Equality.Dependent (
     cong2,
     congApp,
     subst,
-    substImplicit,
+    substImplicit (..),
     rewrite,
     withEquality,
     castWith,

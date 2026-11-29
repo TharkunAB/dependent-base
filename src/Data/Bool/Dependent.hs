@@ -8,7 +8,7 @@ module Data.Bool.Dependent (
     (&&),
     (||),
     otherwise,
-    bool,
+    bool (..),
     notInvolutive,
     andTrueL,
     andTrueR,

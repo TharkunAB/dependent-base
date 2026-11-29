@@ -4,15 +4,15 @@
 -- | Certified total operations on 'Either' sums.
 module Data.Either.Dependent.Internal (
     Either (..),
-    either,
-    isLeft,
-    isRight,
-    bimapEither,
-    mapLeft,
-    mapRight,
-    swapEither,
-    assocEitherTo,
-    assocEitherFrom,
+    either (..),
+    isLeft (..),
+    isRight (..),
+    bimapEither (..),
+    mapLeft (..),
+    mapRight (..),
+    swapEither (..),
+    assocEitherTo (..),
+    assocEitherFrom (..),
 ) where
 
 import Prelude (Bool (..), Either (..))

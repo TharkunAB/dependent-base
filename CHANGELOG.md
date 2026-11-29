@@ -1,5 +1,10 @@
 # Revision history for dependent-base
 
+## Unreleased
+
+* Export every certified function with `f (..)`, so that importers can
+  reduce it in types (Eisenberg's thesis, section 4.4.6).
+
 ## 0.1.0.0 -- 2026-11-25
 
 * Initial release of `dependent-base`:

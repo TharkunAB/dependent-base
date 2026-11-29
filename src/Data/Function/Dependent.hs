@@ -8,7 +8,7 @@ module Data.Function.Dependent (
     ($),
     applyDep,
     id,
-    idDep,
+    idDep (..),
     const,
     constDep,
     flip,
