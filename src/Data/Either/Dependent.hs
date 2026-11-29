@@ -24,19 +24,19 @@ module Data.Either.Dependent (
 
 import Data.Either.Dependent.Internal (
     Either (..),
-    assocEitherFrom,
-    assocEitherTo,
+    assocEitherFrom (..),
+    assocEitherTo (..),
     bimapEither,
     either,
-    isLeft,
-    isRight,
-    mapLeft,
-    mapRight,
-    swapEither,
+    isLeft (..),
+    isRight (..),
+    mapLeft (..),
+    mapRight (..),
+    swapEither (..),
  )
 import Data.Tuple.Dependent.Internal (Iso (MkIso))
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Prelude (Bool (True), id)
+import Prelude (Bool (True), id (..))
 
 -- | Swapping an 'Either' sum twice returns the original value.
 swapEitherInvolutive ::

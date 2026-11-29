@@ -25,7 +25,7 @@ module Data.Fin.Dependent (
     oppositeFin,
 ) where
 
-import Data.Nat.Dependent (Nat (..), plus)
+import Data.Nat.Dependent (Nat (..), plus (..))
 import GHC.OverloadedLabels (IsLabel (..))
 import GHC.TypeError (ErrorMessage (..), TypeError, Unsatisfiable, unsatisfiable)
 import GHC.TypeLits (Symbol, UnconsSymbol)

@@ -30,22 +30,22 @@ module Data.List.Dependent.Properties (
 
 import Data.Function.Dependent ((.))
 import Data.List.Dependent (
-    append,
+    append (..),
     map,
     reverse,
-    reverseShunt,
-    shunt,
-    size,
-    takeSize,
+    reverseShunt (..),
+    shunt (..),
+    size (..),
+    takeSize (..),
     zip,
     zipWith,
     (++),
  )
-import Data.Nat.Dependent (Nat (..), minSize, plus)
+import Data.Nat.Dependent (Nat (..), minSize (..), plus (..))
 import Data.Nat.Dependent.Properties (congSucc, plusSucc, plusZero)
 import Data.Type.Equality.Dependent (cong, sym, trans, (:~:) (Refl))
 import GHC.Internal.List qualified as List
-import Prelude (id)
+import Prelude (id (..))
 
 -- | Congruence in the tail of '(:)' at a fixed head element.
 consCong ::

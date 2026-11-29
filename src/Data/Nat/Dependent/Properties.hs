@@ -32,7 +32,7 @@ module Data.Nat.Dependent.Properties (
 ) where
 
 import Data.Decision (Dec (No, Yes))
-import Data.Nat.Dependent (LE (..), Nat (..), eqSize, minus, mul, plus)
+import Data.Nat.Dependent (LE (..), Nat (..), eqSize (..), minus (..), mul (..), plus (..))
 import Data.Type.Equality.Dependent (cong, sym, trans, (:~:) (Refl))
 import GHC.Matchability (U)
 import Prelude (Bool (True))

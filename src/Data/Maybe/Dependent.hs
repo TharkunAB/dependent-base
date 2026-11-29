@@ -26,17 +26,17 @@ import Data.Function.Dependent ((.))
 import Data.Maybe.Dependent.Internal (
     Maybe (..),
     catMaybes,
-    fmapMaybe,
+    fmapMaybe (..),
     fromMaybe,
-    isJust,
+    isJust (..),
     isNothing,
-    listToMaybe,
+    listToMaybe (..),
     mapMaybe,
     maybe,
-    maybeToList,
+    maybeToList (..),
  )
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Prelude (Bool (True), id)
+import Prelude (Bool (True), id (..))
 
 -- | Mapping 'id' over a 'Maybe' value returns the input unchanged.
 fmapMaybeId :: forall a. foreach (mx :: Maybe a) -> fmapMaybe id mx :~: mx

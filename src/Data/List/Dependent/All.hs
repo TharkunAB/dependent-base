@@ -27,7 +27,7 @@ import Data.Decision (Dec (No, Yes), DecEq (decEq))
 import Data.Kind (Type)
 import Data.Type.Equality.Dependent ((:~:) (Refl))
 import GHC.Matchability (Matchability)
-import Prelude ((++))
+import Prelude ((++) (..))
 
 -- | Evidence that predicate @p@ holds for every element of a list.
 type All :: forall {a} {m :: Matchability}. (a %m -> Type) -> [a] -> Type

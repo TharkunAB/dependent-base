@@ -24,7 +24,7 @@ module Data.Bool.Dependent (
     deMorganOr,
 ) where
 
-import Data.Bool (Bool (..), not, otherwise, (&&), (||))
+import Data.Bool (Bool (..), not (..), otherwise, (&&) (..), (||) (..))
 import Data.Type.Equality ((:~:) (Refl))
 import Prelude ()
 

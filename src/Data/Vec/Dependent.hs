@@ -31,8 +31,8 @@ module Data.Vec.Dependent (
 ) where
 
 import Data.Fin.Dependent (Fin (..))
-import Data.List.Dependent (size)
-import Data.Nat.Dependent (Nat (..), plus)
+import Data.List.Dependent (size (..))
+import Data.Nat.Dependent (Nat (..), plus (..))
 import GHC.Sigma (Sigma (Pair))
 import Prelude (Eq (..), Int, Maybe (..), Ord (..), Show, otherwise, (-))
 

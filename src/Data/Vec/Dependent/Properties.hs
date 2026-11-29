@@ -17,11 +17,11 @@ module Data.Vec.Dependent.Properties (
     splitAtAppendVec,
 ) where
 
-import Data.Nat.Dependent (Nat (..), plus, type (+))
+import Data.Nat.Dependent (Nat (..), plus (..), type (+))
 import Data.Type.Equality.Dependent (cong, (:~:) (Refl), (:~~:) (HRefl))
 import Data.Vec.Dependent (
     Vec (..),
-    appendVec,
+    appendVec (..),
  )
 import GHC.Sigma (Sigma (Pair))
 import Prelude ()
