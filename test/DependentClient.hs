@@ -13,6 +13,7 @@ and all dependent '(.)' ergonomics cases.
 module DependentClient (checkDependentSuite, SizedVec (..)) where
 
 import Data.Bool.Dependent qualified as B
+import Data.Char.Dependent qualified as C
 import Data.Decision qualified as D
 import Data.Either.Dependent qualified as E
 import Data.Exists.Dependent qualified as Ex
@@ -106,6 +107,22 @@ depSwapConcrete ::
     foreach (p :: (a, b)) ->
     swap (swap (swap p)) :~: swap p
 depSwapConcrete p = (T.swapInvolutive . swap) p
+
+-- The certified case mappings and pair functions reduce in types.
+depUpper :: C.toUpper 'a' :~: 'A'
+depUpper = Refl
+
+depLower :: C.toLower 'B' :~: 'b'
+depLower = Refl
+
+depTitle :: C.toTitle 'c' :~: 'C'
+depTitle = Refl
+
+depFst :: fst '(Zero, 'x') :~: Zero
+depFst = Refl
+
+depSnd :: snd '(Zero, 'x') :~: 'x'
+depSnd = Refl
 
 isoTransWhere :: forall a b c. Iso a b -> Iso b c -> Iso a c
 isoTransWhere (MkIso f g gf fg) (MkIso h k kh hk) =

@@ -29,6 +29,7 @@ source-repository head
 library
   exposed-modules:
     Data.Bool.Dependent
+    Data.Char.Dependent
     Data.Decision
     Data.Either.Dependent
     Data.Exists.Dependent
@@ -48,6 +49,9 @@ library
     Prelude.Dependent
 
   other-modules:
+    Data.Char.Dependent.Internal.SimpleLowerCaseMapping
+    Data.Char.Dependent.Internal.SimpleTitleCaseMapping
+    Data.Char.Dependent.Internal.SimpleUpperCaseMapping
     Data.Either.Dependent.Internal
     Data.Maybe.Dependent.Internal
     Data.Nat.Dependent.Internal
