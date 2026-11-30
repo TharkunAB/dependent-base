@@ -1,5 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
-{-# LANGUAGE DependentTypes #-}
+{-# LANGUAGE DependentTypes, NoListTuplePuns #-}
 {-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Clients of the comparison laws in "Data.Type.Ord.Dependent.Axioms": the
