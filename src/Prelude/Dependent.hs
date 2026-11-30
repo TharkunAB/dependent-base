@@ -40,9 +40,9 @@ module Prelude.Dependent (
 
     -- * Booleans, Maybe, Either, and Tuples
     Bool (..),
-    not,
-    (&&),
-    (||),
+    not (..),
+    (&&) (..),
+    (||) (..),
     otherwise,
     bool (..),
     Maybe (..),
@@ -102,11 +102,11 @@ module Prelude.Dependent (
     -- * Lists and indexed list predicates
     size (..),
     lengthNat,
-    (++),
-    map,
-    zip,
-    zipWith,
-    reverse,
+    (++) (..),
+    map (..),
+    zip (..),
+    zipWith (..),
+    reverse (..),
     All (..),
     Any (..),
     Elem,
@@ -164,7 +164,7 @@ module Prelude.Dependent (
     DecEq (..),
 ) where
 
-import Data.Bool.Dependent (Bool (..), bool, not, otherwise, (&&), (||))
+import Data.Bool.Dependent (Bool (..), bool, not (..), otherwise, (&&) (..), (||) (..))
 import Data.Decision (
     Dec (..),
     DecEq (..),
@@ -213,7 +213,7 @@ import Data.Function.Dependent (
     (.),
  )
 import Data.Kind (Type)
-import Data.List.Dependent (lengthNat, map, reverse, size, zip, zipWith, (++))
+import Data.List.Dependent (lengthNat, map (..), reverse (..), size, zip (..), zipWith (..), (++) (..))
 import Data.List.Dependent.All (
     All (..),
     Any (..),

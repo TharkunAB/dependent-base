@@ -4,9 +4,9 @@
 -- | Certified total Boolean operations and fundamental algebraic laws.
 module Data.Bool.Dependent (
     Bool (..),
-    not,
-    (&&),
-    (||),
+    not (..),
+    (&&) (..),
+    (||) (..),
     otherwise,
     bool (..),
     notInvolutive,
