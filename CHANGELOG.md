@@ -7,6 +7,10 @@
 * Add `Data.Ord.Dependent` with `flipOrdering`, and prove antisymmetry
   (`compareNatFlip`) and transitivity (`compareNatTrans`) of `compareNat`
   in `Data.Nat.Dependent.Properties`.
+* Add `Data.Type.Ord.Dependent.Axioms` with antisymmetry and transitivity
+  of `CmpNat` and `CmpSymbol` as audited axioms, and the reflexivity and
+  `EQ` laws that the solver proves. These are the first axioms in
+  `dependent-base`.
 
 ## 0.1.0.0 -- 2026-11-25
 

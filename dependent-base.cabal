@@ -45,6 +45,7 @@ library
     Data.Sigma.Dependent
     Data.Tuple.Dependent
     Data.Type.Equality.Dependent
+    Data.Type.Ord.Dependent.Axioms
     Data.Vec.Dependent
     Data.Vec.Dependent.Properties
     Prelude.Dependent
@@ -71,6 +72,7 @@ test-suite dependent-base-laws
   main-is: Main.hs
   other-modules:
     DependentClient
+    OrderLawsClient
     OrdinaryInteropClient
 
   hs-source-dirs: test

@@ -34,6 +34,7 @@ plusZeroSucc = plusZero . Succ
 | `Prelude.Dependent` | Dependent prelude re-exporting `(.)`, `($)`, `base` types, `Nat`, `Fin`, `Vec`, `All`, `Sigma`, `Pack`, `(:~:)`, `Inspect`, and `DecEq` |
 | `Data.Function.Dependent` | Dependent `(.)`, `composeDep`, `composeSigma`, `($)`, `applyDep`, `idDep`, `constDep`, `flipDep`, `on` |
 | `Data.Type.Equality.Dependent` | `(:~:)`, `(:~~:)`, `cong`, `cong2`, `congApp`, `subst`, `rewrite`, `begin`, `stepEq`, `stepRefl`, `(===)`, `qed`, `Inspect`, `inspect` |
+| `Data.Type.Ord.Dependent.Axioms` | Laws of `CmpNat` and `CmpSymbol`: the audited axioms `cmpNatFlip`, `cmpNatTrans`, `cmpSymbolFlip`, `cmpSymbolTrans`, and the solver-proved `cmpNatRefl`, `cmpNatEq`, `cmpSymbolRefl`, `cmpSymbolEq` |
 | `Data.Decision` | `Void`, `absurd`, `Not`, `Dec`, `Reflects`, `ReflectsBool`, `DecEq` |
 | `Data.Bool.Dependent` | Certified `Bool` operations and Boolean algebra laws |
 | `Data.Maybe.Dependent` | Certified `Maybe` operations, `mapMaybe`, `catMaybes`, and functor/round-trip laws |
