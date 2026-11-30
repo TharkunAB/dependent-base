@@ -1,15 +1,20 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DependentTypes #-}
+{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Clients of the comparison laws in "Data.Type.Ord.Dependent.Axioms": the
 laws over type variables, a comparator-polymorphic insertion into a sorted
 list at 'CmpNat' and 'CmpSymbol', and checks that each axiom forces its
-premises.
+premises. Also a client of the 'compareNat' laws in
+"Data.Nat.Dependent.Properties": a sortedness lemma for a promoted insertion
+with a retained comparator.
 -}
 module OrderLawsClient (checkOrderLaws) where
 
 import Control.Exception (ErrorCall, evaluate, try)
 import Data.Kind (Type)
+import Data.Nat.Dependent (Nat (..), compareNat (..))
+import Data.Nat.Dependent.Properties qualified as NP
 import Data.Type.Equality ((:~:) (Refl))
 import Data.Type.Ord (OrderingI (..))
 import Data.Type.Ord.Dependent.Axioms qualified as Ax
@@ -131,6 +136,63 @@ insertSymbol =
         (symbolSing @"reader")
         (Next (symbolSing @"error") IsLT (Last (symbolSing @"state")))
 
+-- A sortedness lemma for a promoted insertion. The comparator is a retained
+-- function, and the lemma takes its antisymmetry law as an argument.
+
+-- | Insert an element before the first element that is not smaller.
+insertBy :: (a -> a -> Ordering) -> a -> List a -> List a
+insertBy _ x [] = [x]
+insertBy cmp x (y : ys) = insertAt (cmp x y) cmp x y ys
+
+-- | Continue 'insertBy' with the result of comparing @x@ with @y@.
+insertAt :: Ordering -> (a -> a -> Ordering) -> a -> a -> List a -> List a
+insertAt GT cmp x y ys = y : insertBy cmp x ys
+insertAt LT _ x y ys = x : y : ys
+insertAt EQ _ x y ys = x : y : ys
+
+-- | Evidence that a list is sorted by @cmp@.
+data Sorted (cmp :: a %U -> a %U -> Ordering) (xs :: List a) where
+    SNil :: Sorted cmp []
+    SOne :: Sorted cmp [x]
+    SCons :: NotGT (cmp x y) -> Sorted cmp (y : ys) -> Sorted cmp (x : y : ys)
+
+-- | 'insertBy' keeps a list sorted, for each comparator with antisymmetry.
+insertBySorted ::
+    forall a.
+    foreach (cmp :: a -> a -> Ordering) ->
+    (foreach (u :: a) -> foreach (v :: a) -> cmp u v :~: GT -> cmp v u :~: LT) ->
+    foreach (x :: a) ->
+    foreach (xs :: List a) ->
+    Sorted cmp xs ->
+    Sorted cmp (insertBy cmp x xs)
+insertBySorted cmp flipGT x xs s = case xs of
+    [] -> case s of SNil -> SOne
+    y : ys -> case cmp x y of
+        LT -> SCons IsLT s
+        EQ -> SCons IsEQ s
+        GT -> case flipGT x y Refl of
+            Refl -> case ys of
+                [] -> SCons IsLT SOne
+                z : _ -> case s of
+                    SCons yz rest -> case cmp x z of
+                        GT -> SCons yz (insertBySorted cmp flipGT x ys rest)
+                        LT -> SCons IsLT (insertBySorted cmp flipGT x ys rest)
+                        EQ -> SCons IsLT (insertBySorted cmp flipGT x ys rest)
+
+sortedLength :: Sorted cmp xs -> Int
+sortedLength SNil = 0
+sortedLength SOne = 1
+sortedLength (SCons _ rest) = 1 + sortedLength rest
+
+insertPeano :: Sorted compareNat (insertBy compareNat (Succ (Succ Zero)) [Succ Zero, Succ (Succ (Succ Zero))])
+insertPeano =
+    insertBySorted
+        compareNat
+        (\u v uv -> NP.compareNatFlip u v uv)
+        (Succ (Succ Zero))
+        [Succ Zero, Succ (Succ (Succ Zero))]
+        (SCons IsLT SOne)
+
 -- | Check that evaluating the lemma fails, so that it forced its premise.
 forcesPremise :: (a :~: b) -> IO Bool
 forcesPremise proof = do
@@ -157,6 +219,8 @@ checkOrderLaws = do
                 == [1, 3, 5]
             && insertedToList fromSSymbol insertSymbol
                 == ["error", "reader", "state"]
+            && sortedLength insertPeano
+                == 3
             && (case (natRefl @7, natEq @7 @7, natFlip @1 @2, natTrans @1 @2 @3) of (Refl, Refl, Refl, Refl) -> True)
             && ( case (symbolRefl @"a", symbolEq @"a" @"a", symbolFlip @"a" @"b", symbolTrans @"a" @"b" @"c") of
                     (Refl, Refl, Refl, Refl) -> True
