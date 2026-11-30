@@ -41,6 +41,7 @@ library
     Data.Maybe.Dependent
     Data.Nat.Dependent
     Data.Nat.Dependent.Properties
+    Data.Ord.Dependent
     Data.Sigma.Dependent
     Data.Tuple.Dependent
     Data.Type.Equality.Dependent

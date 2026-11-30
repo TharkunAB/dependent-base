@@ -327,6 +327,7 @@ checkDependentSuite =
                )
             && (case NP.decLE two three of Yes ev -> NP.leTrans (NP.leRefl two) ev == ev; No _ -> False)
             && (case NP.leAntisym (NP.leRefl two) (NP.leRefl two) of Refl -> True)
+            && (case (NP.compareNatFlip two three Refl, NP.compareNatTrans Zero two three Refl Refl) of (Refl, Refl) -> True)
             && F.finToInt (F.oppositeFin 3 fz3)
             == 2
             && F.finToInt (F.oppositeFin 3 (FS (FS FZ) :: Fin 3))

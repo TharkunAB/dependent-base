@@ -4,6 +4,9 @@
 
 * Export every certified function with `f (..)`, so that importers can
   reduce it in types (Eisenberg's thesis, section 4.4.6).
+* Add `Data.Ord.Dependent` with `flipOrdering`, and prove antisymmetry
+  (`compareNatFlip`) and transitivity (`compareNatTrans`) of `compareNat`
+  in `Data.Nat.Dependent.Properties`.
 
 ## 0.1.0.0 -- 2026-11-25
 

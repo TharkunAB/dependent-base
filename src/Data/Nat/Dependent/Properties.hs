@@ -29,13 +29,16 @@ module Data.Nat.Dependent.Properties (
     leSuccR (..),
     invLESucc,
     decLE,
+    compareNatFlip,
+    compareNatTrans,
 ) where
 
 import Data.Decision (Dec (No, Yes))
-import Data.Nat.Dependent (LE (..), Nat (..), eqSize (..), minus (..), mul (..), plus (..))
+import Data.Nat.Dependent (LE (..), Nat (..), compareNat (..), eqSize (..), minus (..), mul (..), plus (..))
+import Data.Ord.Dependent (flipOrdering (..))
 import Data.Type.Equality.Dependent (cong, sym, trans, (:~:) (Refl))
 import GHC.Matchability (U)
-import Prelude (Bool (True))
+import Prelude (Bool (True), Ordering (..))
 
 -- | Equal naturals have equal successors.
 congSucc :: forall (m :: Nat) (n :: Nat). m :~: n -> Succ m :~: Succ n
@@ -212,3 +215,37 @@ decLE (Succ _) Zero = No (\ev -> case ev of {})
 decLE (Succ m) (Succ n) = case decLE m n of
     Yes mn -> Yes (LESucc mn)
     No notMn -> No (\smSn -> notMn (invLESucc smSn))
+
+{- | Antisymmetry of 'compareNat': swapping the operands flips the result.
+The proof is by induction and uses no axiom.
+-}
+compareNatFlip ::
+    forall {o :: Ordering}.
+    foreach (m :: Nat) ->
+    foreach (n :: Nat) ->
+    compareNat m n :~: o ->
+    compareNat n m :~: flipOrdering o
+compareNatFlip Zero Zero Refl = Refl
+compareNatFlip Zero (Succ _) Refl = Refl
+compareNatFlip (Succ _) Zero Refl = Refl
+compareNatFlip (Succ m) (Succ n) mn = compareNatFlip m n mn
+
+{- | Transitivity of 'compareNat' at each result. The proof is by induction
+and uses no axiom.
+-}
+compareNatTrans ::
+    forall {o :: Ordering}.
+    foreach (a :: Nat) ->
+    foreach (b :: Nat) ->
+    foreach (c :: Nat) ->
+    compareNat a b :~: o ->
+    compareNat b c :~: o ->
+    compareNat a c :~: o
+compareNatTrans Zero Zero Zero Refl Refl = Refl
+compareNatTrans Zero (Succ _) (Succ _) Refl _ = Refl
+compareNatTrans (Succ _) (Succ _) Zero _ Refl = Refl
+compareNatTrans (Succ a) (Succ b) (Succ c) ab bc = compareNatTrans a b c ab bc
+compareNatTrans Zero Zero (Succ _) ab bc = case trans ab (sym bc) of {}
+compareNatTrans Zero (Succ _) Zero ab bc = case trans ab (sym bc) of {}
+compareNatTrans (Succ _) Zero Zero ab bc = case trans ab (sym bc) of {}
+compareNatTrans (Succ _) Zero (Succ _) ab bc = case trans ab (sym bc) of {}

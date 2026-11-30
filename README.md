@@ -40,7 +40,8 @@ plusZeroSucc = plusZero . Succ
 | `Data.Either.Dependent` | Certified `Either` operations and sum isomorphism laws |
 | `Data.Tuple.Dependent` | Certified pair projections, `swap`, `Iso`, and product/distributivity isomorphisms |
 | `Data.Nat.Dependent` | Peano `Nat` with `Num`/`FromNatural` literals, `plus`, `mul`, `minus`, `minNat`, `maxNat`, `eqNat`, `LE`, `LTNat` |
-| `Data.Nat.Dependent.Properties` | Semiring laws (`plusZero`, `plusSucc`, `plusAssoc`, `plusComm`, `mulDistribL`, `mulDistribR`, `mulAssoc`, `mulComm`) and `decLE` |
+| `Data.Nat.Dependent.Properties` | Semiring laws (`plusZero`, `plusSucc`, `plusAssoc`, `plusComm`, `mulDistribL`, `mulDistribR`, `mulAssoc`, `mulComm`), `compareNat` laws (`compareNatFlip`, `compareNatTrans`), and `decLE` |
+| `Data.Ord.Dependent` | Certified `flipOrdering` |
 | `Data.Fin.Dependent` | Bounded `Fin` indices, `mkFin`, `weakenFin`, `shiftFin`, `oppositeFin`, `absurdFinZero` |
 | `Data.Vec.Dependent` | Length-indexed `Vec`, `SomeVec`, list boundary adapters, `lookupVec`, `tabulateVec`, `reverseVec` |
 | `Data.Vec.Dependent.Properties` | `SplitVec`, `vconsCong`, `appendVecNilL`, `appendVecCons`, `appendVecNilR`, `appendVecAssoc`, `splitAtAppendVec` |
