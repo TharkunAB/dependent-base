@@ -15,9 +15,10 @@ import Data.Decision (Dec (..), Not, absurd)
 import Data.Fin.Dependent (Fin (..))
 import Data.Iso.Dependent qualified as Iso
 import Data.Lattice.FixedPoint.Dependent qualified as Lfp
+import Data.Lattice.Order.Dependent qualified as LatOrd
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.List.Thinning.Dependent qualified as Thin
-import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
+import Data.Nat.Dependent (LE (..), Nat (..), maxNat (..), plus (..))
 import Data.Nat.Order.Dependent qualified as NatOrd
 import Data.Relation.Dependent qualified as Rel
 import Data.Relation.Rewriting.Dependent qualified as Rw
@@ -538,8 +539,84 @@ checkThinning =
                 && (case Thin.thinFin (Thin.cofaceThin two f1) (FS FZ :: Fin (Succ (Succ Zero))) of FS (FS FZ) -> True; _ -> False)
      in decOk && lenOk && uniqOk && shiftOk && finOk && thinOk
 
+checkLatticeOrder :: Bool
+checkLatticeOrder =
+    let boolOk =
+            (case LatOrd.joinLERefl LatOrd.boolIsJoinSemilattice True of LatOrd.MkJoinLE Refl -> True)
+                && (case LatOrd.botIsLeast LatOrd.boolIsBoundedJoinSemilattice True of LatOrd.MkJoinLE Refl -> True)
+                && (case LatOrd.topIsGreatest LatOrd.boolIsBoundedLattice False True Refl of LatOrd.MkJoinLE Refl -> True)
+                && ( case LatOrd.joinLEToMeetLE LatOrd.boolIsLattice False True (LatOrd.MkJoinLE Refl) of
+                        LatOrd.MkMeetLE Refl ->
+                            case LatOrd.meetLEToJoinLE LatOrd.boolIsLattice False True (LatOrd.MkMeetLE Refl) of
+                                LatOrd.MkJoinLE Refl -> True
+                   )
+                && ( case LatOrd.joinLEAntisym LatOrd.boolIsJoinSemilattice True True (LatOrd.MkJoinLE Refl) (LatOrd.MkJoinLE Refl) of
+                        Refl -> True
+                   )
+                && ( case LatOrd.joinMono
+                        LatOrd.boolIsJoinSemilattice
+                        False
+                        True
+                        False
+                        False
+                        (\u v -> Reveal (u || v) Refl)
+                        (LatOrd.MkJoinLE Refl)
+                        (LatOrd.MkJoinLE Refl) of
+                        LatOrd.MkJoinLE Refl -> True
+                   )
+                && ( case LatOrd.boundedJoinIsCommMonoid LatOrd.boolIsBoundedJoinSemilattice of
+                        Alg.MkIsCommutativeMonoid (Alg.MkIsMonoid _ idL idR) _ ->
+                            case Alg.monoidUnitUnique @(||) False False idL idR of
+                                Refl -> True
+                   )
+        n1, n2, n3 :: Nat
+        n1 = Succ Zero
+        n2 = Succ (Succ Zero)
+        n3 = Succ (Succ (Succ Zero))
+        natOk =
+            ( case LatOrd.joinLETrans
+                (LatOrd.bJoinSemilattice LatOrd.natMaxIsBoundedJoinSemilattice)
+                n1
+                n2
+                n3
+                (LatOrd.natLEToMaxJoinLE n1 n2 (LESucc LEZero))
+                (LatOrd.natLEToMaxJoinLE n2 n3 (LESucc (LESucc LEZero))) of
+                le13@(LatOrd.MkJoinLE Refl) ->
+                    case LatOrd.natMaxJoinLEToLE n1 n3 le13 of
+                        LESucc LEZero -> True
+                        _ -> False
+            )
+                && ( case LatOrd.joinLEToMeetLE LatOrd.natIsLattice n1 n3 (LatOrd.MkJoinLE Refl) of
+                        LatOrd.MkMeetLE Refl ->
+                            case LatOrd.meetLEToJoinLE LatOrd.natIsLattice n1 n3 (LatOrd.MkMeetLE Refl) of
+                                LatOrd.MkJoinLE Refl -> True
+                   )
+                && ( case LatOrd.joinMono
+                        (LatOrd.bJoinSemilattice LatOrd.natMaxIsBoundedJoinSemilattice)
+                        n1
+                        n2
+                        n2
+                        n3
+                        (\u v -> Reveal (maxNat u v) Refl)
+                        (LatOrd.MkJoinLE Refl)
+                        (LatOrd.MkJoinLE Refl) of
+                        LatOrd.MkJoinLE Refl -> True
+                   )
+                && ( case LatOrd.orderedMonoidMono2
+                        LatOrd.natPlusIsOrderedMonoid
+                        n1
+                        n2
+                        n2
+                        n3
+                        (LESucc LEZero)
+                        (LESucc (LESucc LEZero)) of
+                        LESucc (LESucc (LESucc LEZero)) -> True
+                        _ -> False
+                   )
+     in boolOk && natOk
+
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder
         then pure ()
         else fail "dependent-math test suite failed"

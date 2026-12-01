@@ -23,6 +23,7 @@ library
     Data.Category.Dependent
     Data.Iso.Dependent
     Data.Lattice.FixedPoint.Dependent
+    Data.Lattice.Order.Dependent
     Data.List.Thinning.Dependent
     Data.Nat.Order.Dependent
     Data.Relation.Dependent
