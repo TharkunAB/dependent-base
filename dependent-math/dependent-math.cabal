@@ -7,8 +7,8 @@ description:
   bundles, algebraic structures and homomorphisms, and setoid-enriched
   categorical foundations built on @dependent-base@.
 
-homepage: https://github.com/TharkunAB/dependent-base
-bug-reports: https://github.com/TharkunAB/dependent-base/issues
+homepage: https://github.com/TharkunAB/dependent-libraries
+bug-reports: https://github.com/TharkunAB/dependent-libraries/issues
 license: BSD-3-Clause
 license-file: LICENSE
 author: Matthias Pall Gissurarson

@@ -323,6 +323,21 @@ operations need no masking. Measured `-O2 -ddump-simpl` Core:
   `prevIdx#`, `addMod#` — zero integer division), and clears vacated slots on
   every pop or `clearRing` to prevent space leaks.
 
+### Linear union-find (`Data.DisjointSet.Dependent`) and zero-copy byte slices (`Data.ByteSlice.Dependent`)
+
+- `Data.DisjointSet.Dependent` stores parent and rank tables as two flat
+  unboxed `MutableByteArray#` buffers alongside unboxed `(n#, comps#)`. Path
+  halving (`findRootLoop#`) and union-by-rank (`unionIx`) execute directly on
+  `readIntArray#`/`writeIntArray#` with zero bounds checks and zero `Int`
+  boxing.
+- `Data.ByteSlice.Dependent` stores `(off#, len#, ByteArray#)` directly:
+  - `sliceBytes`, `takeBytes`, `dropBytes`, and `splitAtBytes` drop the `LE`
+    proof argument and construct a zero-copy view in O(1) by adding `off#`.
+  - `eqBytes` and `compareBytes` compile directly to GHC's native
+    `compareByteArrays#` (`memcmp`) primop with zero allocation.
+  - `hashBytesLoop#` compiles to a tight unboxed `Word#` register loop over
+    `word8ToWord# (indexWord8Array# ba# (+# off# i#))` computing 64-bit FNV-1a.
+
 ## 4. Effect stacks (`dependent-transformers`, `dependent-mtl`) and STM invariants (`dependent-stm`)
 
 ### Accumulating `WriterT` and FunExt-free capability lifting

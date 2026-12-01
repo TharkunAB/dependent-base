@@ -8,8 +8,8 @@ description:
   bound-indexed binary search trees with lookup specifications, verified maps
   and sets, and certified rose trees.
 
-homepage: https://github.com/TharkunAB/dependent-base
-bug-reports: https://github.com/TharkunAB/dependent-base/issues
+homepage: https://github.com/TharkunAB/dependent-libraries
+bug-reports: https://github.com/TharkunAB/dependent-libraries/issues
 license: BSD-3-Clause
 license-file: LICENSE
 author: Matthias Pall Gissurarson

@@ -8,8 +8,8 @@ description:
   and machine-word 'Data.Array.Dependent.Ix') with @-XLinearTypes@ (linear
   mutable arrays supporting safe in-place updates and zero-copy 'freeze').
 
-homepage: https://github.com/TharkunAB/dependent-base
-bug-reports: https://github.com/TharkunAB/dependent-base/issues
+homepage: https://github.com/TharkunAB/dependent-libraries
+bug-reports: https://github.com/TharkunAB/dependent-libraries/issues
 license: BSD-3-Clause
 license-file: LICENSE
 author: Matthias Pall Gissurarson

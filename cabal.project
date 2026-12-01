@@ -1,5 +1,5 @@
 packages:
-  .
+  dependent-base
   dependent-math
   dependent-containers
   dependent-array

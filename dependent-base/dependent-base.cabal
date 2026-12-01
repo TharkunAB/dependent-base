@@ -9,8 +9,8 @@ description:
   datatypes directly without wrapper allocation or data copying, following the
   design of @linear-base@.
 
-homepage: https://github.com/TharkunAB/dependent-base
-bug-reports: https://github.com/TharkunAB/dependent-base/issues
+homepage: https://github.com/TharkunAB/dependent-libraries
+bug-reports: https://github.com/TharkunAB/dependent-libraries/issues
 license: BSD-3-Clause
 license-file: LICENSE
 author: Matthias Pall Gissurarson
@@ -20,11 +20,11 @@ category: Data, Dependent Types
 build-type: Simple
 extra-doc-files:
   CHANGELOG.md
-  README.md
 
 source-repository head
   type: git
-  location: https://github.com/TharkunAB/dependent-base.git
+  location: https://github.com/TharkunAB/dependent-libraries.git
+  subdir: dependent-base
 
 library
   exposed-modules:

@@ -10,8 +10,8 @@ description:
   positive capacity and @0 <= size <= capacity@ statically inside every STM
   transaction.
 
-homepage: https://github.com/TharkunAB/dependent-base
-bug-reports: https://github.com/TharkunAB/dependent-base/issues
+homepage: https://github.com/TharkunAB/dependent-libraries
+bug-reports: https://github.com/TharkunAB/dependent-libraries/issues
 license: BSD-3-Clause
 license-file: LICENSE
 author: Matthias Pall Gissurarson
