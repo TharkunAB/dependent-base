@@ -3,8 +3,9 @@
 This repository hosts the core standard library monorepo for Dependent Haskell:
 
 - **`dependent-base`** (repository root): core runtime datatypes, certified total operations, indexed vectors and lists, decision procedures, and proof combinators. Strictly `base`-only and buildable standalone.
-- **`dependent-math`** (`dependent-math/`): isomorphisms and equivalences, order and relation theory, algebraic structures with verified laws, and category theory.
-- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, bound-indexed binary search trees, ordered maps and sets, and certified rose trees.
+- **`dependent-math`** (`dependent-math/`): isomorphisms and equivalences, order and relation theory, algebraic structures with verified laws, fixed points, abstract rewriting systems, and category theory.
+- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, zero-bit bound-indexed BST and balanced AVL trees, binary radix tries, size-indexed 2-3 finger trees, ordered maps and sets, and certified rose trees.
+- **`dependent-array`** (`dependent-array/`): length-indexed immutable arrays and linear mutable arrays combining `-XDependentTypes` (total bounds-checked `Fin`/`LTNat`/`Ix` indexing) with `-XLinearTypes` (in-place mutation and zero-copy safe `freeze`).
 
 `dependent-base` follows the module organization of [`linear-base`](https://github.com/tweag/linear-base): modules re-export GHC `base` runtime datatypes directly (`Bool`, `Maybe`, `Either`, `(,)`, `[]`, `NonEmpty`, `Ordering`, `Void`, `(:~:)`, `(:~~:)`, `Sigma`, `Exists`) without wrapper types or data copying, and pair them with certified total operations and proof combinators.
 
@@ -78,13 +79,21 @@ plusZeroSucc = plusZero . Succ
 | Module | Contents |
 | --- | --- |
 | `Data.List.Sorted.Dependent` | Comparator-polymorphic `Sorted`, `SortedList`, inductive `Perm`, `decSorted`, and certified insertion sort (`insertSortSorted`, `insertSortPerm`) |
-| `Data.Tree.BST.Dependent` | Extended bounds (`Ext`, `cmpExt`), intrinsically bound-indexed `BST`, and the promotable `PlainBST` model with lookup laws (`lookupPlainEmpty`, `lookupPlainInsertSame`, `lookupPlainInsertOther`) |
-| `Data.Tree.AVL.Dependent` | Intrinsically bound-indexed and height-balanced AVL trees (`AVL`, `Balance`, all four LL/LR/RL/RR rotations) and height-erased `AVLMap` |
+| `Data.Tree.BST.Dependent` | Extended bounds (`Ext`, `cmpExt`), intrinsically bound-indexed `BST` with zero-bit `(~)` proofs (4-word node layout matching `PlainBST`), and the promotable `PlainBST` model with lookup laws (`lookupPlainEmpty`, `lookupPlainInsertSame`, `lookupPlainInsertOther`) |
+| `Data.Tree.AVL.Dependent` | Intrinsically bound-indexed and height-balanced AVL trees (`AVL`, `Balance`, all four LL/LR/RL/RR rotations, single-object 5-word node layout with zero proof words) and height-erased `AVLMap` |
 | `Data.NatMap.Dependent` | Canonical binary natural keys (`Pos`, `BinNat`), sparse O(log k) binary radix tries (`PosMap`, `NatMap`) with pruning deletion, and verified lookup/insert/delete/map specification laws |
 | `Data.Sequence.Dependent` | Size-indexed 2-3 finger trees (`Seq`, `FingerTree`) with O(1) amortized `consSeq`/`snocSeq`/`viewLSeq`/`viewRSeq`, total non-empty `headSeq`/`lastSeq`, and O(log n) total bounds-checked `indexSeq` |
 | `Data.Map.Dependent` | Intrinsically ordered finite maps (`Map`) backed by `BST` |
 | `Data.Set.Dependent` | Intrinsically ordered finite sets (`Set`) backed by unit-valued `Map` |
 | `Data.Tree.Dependent` | Certified rose trees (`Tree`), `AllTree`/`AnyTree` predicates and decision procedures, and verified size and functor laws |
+
+### `dependent-array`
+
+| Module | Contents |
+| --- | --- |
+| `Data.Linear.Dependent` | Minimal linear-type combinators (`Ur`, `unur`, `mapUr`, `LPair`, `unLPair`, `lSwap`) |
+| `Data.Array.Mutable.Linear.Dependent` | Linearly owned length-indexed mutable arrays (`MArray n a`), `allocArray`, `thaw`, `size`, zero-bounds-check `read`/`readIx`/`write`/`writeIx`/`modifyIx`/`swap`/`swapIx`, `fillWithIx`, and zero-copy safe `freeze` |
+| `Data.Array.Dependent` | Length-indexed immutable arrays (`Array n a`), machine-word verified indices (`Ix n`), `replicateArray`, `tabulateArray`, `tabulateIxArray`, `fromVecArray`/`toVecArray`, `indexArray`/`indexArrayIx`/`indexArrayAt`, `foldlArray`, `mapArray`, `zipWithArray`, `reverseArray`, and `updateArray` |
 
 ## Building and testing
 
@@ -121,7 +130,7 @@ cabal test --with-compiler=/path/to/ghc dependent-base
 
 ### Future packages
 
-- **`dependent-array`**: type-level bounds-checked arrays combining `-XLinearTypes` and `-XDependentTypes` for safe zero-check in-place mutation and `freeze`.
+- **Unboxed / primitive arrays (`dependent-array` expansion)**: unboxed `ByteArray#` / `MutableByteArray#` variants, O(1) in-place sorting/partitioning, and slicing (`Slice n a`).
 - **Longer-term libraries**: `dependent-transformers`, `dependent-mtl`, and `dependent-stm`.
 
 ## License

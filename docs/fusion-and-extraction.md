@@ -1,8 +1,9 @@
-# Efficient Code Extraction and List Fusion Notes
+# Efficient Code Extraction, List Fusion, and Linear Array Notes
 
 This note records `-O2 -ddump-simpl -ddump-rule-firings` measurements for
-dependently typed list fusion and erased-proof runtime extraction across
-`dependent-base` and `dependent-containers`.
+dependently typed list fusion, zero-bit proof extraction in trees, and
+linear mutable arrays across `dependent-base`, `dependent-containers`, and
+`dependent-array`.
 
 ## 1. Fusion-preserving dependently typed list operations
 
@@ -78,56 +79,101 @@ Measured at `-O2 -dcore-lint -dstg-lint`, the client pipeline
   phase-controlled `NOINLINE` pragmas are standard for fusion; ensuring
   certified tables survive `NOINLINE [k]` uniformly simplifies library code.
 
-## 2. Erased proofs and runtime extraction
+## 2. Zero-bit proofs and single-object layouts in verified trees
 
-Inspecting `-O2 -ddump-simpl` Core for `lookupPlain`, `lookupBST`,
-`lookupAVL`, and `sumViaErasedProof` shows what is already zero-overhead and
-where representation overhead remains:
+Placing existential height quantifiers and `(~)` equality constraints **after**
+the retained key binder `foreach (k0 :: k) ->` lets GHC unbox both bound proofs
+into `ZeroBitRep` `CoVar`s (zero heap words at runtime) and pack each internal
+node into a single heap object.
 
-### Zero-overhead today
+Measured `-O2 -ddump-simpl` Core for `lookupBST` and `lookupAVL`:
 
-- All `forall` type and index parameters (`@k`, `@lo`, `@hi`, `@h`, `@n`) erase
+```text
+lookupBST = \ @k @lo @hi @v cmp q t ->
+  case t of {
+    Leaf -> Nothing;
+    Node k0 co co1 v1 l r ->
+      case cmp q k0 of {
+        LT -> lookupBST cmp q l;
+        EQ -> Just v1;
+        GT -> lookupBST cmp q r
+      }
+  }
+
+lookupAVL = \ @k @lo @hi @h @v cmp q t ->
+  case t of {
+    ALeaf co -> Nothing;
+    ANode k0 @hl @hr co co1 _ v1 l r ->
+      case cmp q k0 of {
+        LT -> lookupAVL cmp q l;
+        EQ -> Just v1;
+        GT -> lookupAVL cmp q r
+      }
+  }
+```
+
+- `BST.Node` uses the exact 4 payload words `(k0, v, l, r)` of unindexed
+  `PlainBST.PNode`, with zero proof words (`co`, `co1` are zero-bit coercions).
+- `AVL.ANode` uses a single heap object of 5 payload words `(k0, bal, v, l, r)`,
+  with zero proof words and no wrapper indirection.
+- All `forall` index parameters (`@k`, `@lo`, `@hi`, `@h`, `@hl`, `@hr`) erase
   completely.
-- `Data.Tree.BST.Dependent.lookupBST` compiles to the same core loop as the
-  unindexed `PlainBST.lookupPlain`, performing zero proof inspection during
-  lookup:
 
-  ```text
-  lookupBST = \ @k @lo @hi @v cmp q t ->
-    case t of {
-      Leaf -> Nothing;
-      Node k0 v1 _ _ l r ->
-        case cmp q k0 of {
-          LT -> lookupBST cmp q l;
-          EQ -> Just v1;
-          GT -> lookupBST cmp q r
-        }
+### Remaining tree/sequence extraction work
+
+1. **Spine strictness (`!` / `StrictData`) on retained constructors**:
+   currently rejected by `GHC-83605`. Supporting strict fields on retained
+   constructors will make `BST.Node` and `AVL.ANode` spine-strict with zero
+   thunk overhead on subtrees.
+2. **Peano `SNat` measures in `Data.Sequence.Dependent`**:
+   `Data.Sequence.Dependent` caches subtree sizes as unary Peano `SNat` values
+   so `sPlusAssoc` and `splitFin` work without axioms. Pairing machine
+   `Int#`/`Word#` measures with an erased `Nat` index will yield O(1)
+   machine-word measure arithmetic.
+
+## 3. Linear mutable arrays (`dependent-array`)
+
+`dependent-array` combines `-XDependentTypes` (type-level length `n :: Nat`,
+total bounds-checked indexing via `Fin n`, `LTNat i n`, and machine-word
+`Ix n`) with `-XLinearTypes` (linearly owned `MArray n a` supporting in-place
+updates and zero-copy `freeze :: MArray n a %1 -> Ur (Array n a)`).
+
+Measured `-O2 -ddump-simpl` Core for an in-place swap followed by `freeze`:
+
+```haskell
+swapInPlaceAndFreeze :: forall {n :: Nat} {a}. Ix n -> Ix n -> Array n a -> Array n a
+swapInPlaceAndFreeze i j arr =
+    MA.thaw arr (\m0 -> MA.freeze (MA.swapIx i j m0))
+```
+
+compiles to:
+
+```text
+$wswapInPlaceAndFreeze = \ @n @a i j ww ->
+  runRW# (\ s0 ->
+    case thawArray# ww 0# (sizeofArray# ww) s0 of { (# _, ipv1 #) ->
+    case i of { UnsafeMkIx i# ->
+    runRW# (\ s ->
+      case readArray# ipv1 i# s of { (# _, ipv3 #) ->
+      case j of { UnsafeMkIx i#1 ->
+      runRW# (\ s1 ->
+        case readArray# ipv1 i#1 s1 of { (# _, ipv5 #) ->
+        runRW# (\ s2 ->
+          case writeArray# ipv1 i# ipv5 s2 of { __DEFAULT ->
+          runRW# (\ s3 ->
+            case writeArray# ipv1 i#1 ipv3 s3 of { __DEFAULT ->
+            runRW# (\ s4 ->
+              case unsafeFreezeArray# ipv1 s4 of { (# _, ipv7 #) -> ipv7 })
+            })
+          })
+        })
+      }
+      })
     }
-  ```
+    })
+```
 
-- `Data.Tree.AVL.Dependent.lookupAVL` likewise performs zero proof inspection
-  during lookup.
-
-### Remaining runtime overheads to address
-
-1. **Boxed `(:~:)` proof fields in data constructors and functions**:
-   - In `BST.Node` and `AVL.MkAVLBranch`, each stored `cmpExt cmp lo (Key k0) :~: LT`
-     is a lifted boxed field (two extra pointer words per tree node).
-   - In `sumViaErasedProof :: forall (xs :: [Int]). (xs :~: xs) -> [Int] -> Int`,
-     matching `Refl` forces the lifted box at runtime (`case ds of { Refl ww -> ... }`).
-   - Supporting unlifted/erased equality constraints or zero-bit proof fields
-     inside retained constructors would match unindexed node layouts word-for-word.
-2. **Two-object AVL node layout (`ANode bal (MkAVLBranch ...)`):**
-   - Retained constructors currently disallow existential binders, GADT result
-     equalities, and `StrictData`/`UNPACK` (`GHC-83605`).
-   - `Data.Tree.AVL.Dependent` therefore splits each internal node into `ANode`
-     (existential heights + `Balance`) and `MkAVLBranch` (`foreach (k0 :: k)`),
-     adding one pointer indirection per node in `lookupAVL`.
-   - Supporting existential binders or `UNPACK` on retained constructors would
-     flatten `AVL` nodes into one heap object.
-3. **Peano `SNat` measures in `Data.Sequence.Dependent`**:
-   - `Data.Sequence.Dependent` caches subtree sizes as unary Peano `SNat`
-     values so `sPlusAssoc` and `splitFin` work without axioms.
-   - Replacing runtime unary `SNat` measures with machine `Int#`/`Word#` sizes
-     linked to an erased `Nat` index (via audited arithmetic axioms or
-     erased-size views) will give O(1) machine-word measure arithmetic.
+- Length index `@n` is completely erased.
+- Zero runtime bounds checks on `readArray#` and `writeArray#`.
+- Zero `LPair`, `Ur`, or `UnsafeMkMArray` heap allocations.
+- Exact sequential primop ordering ending in zero-copy `unsafeFreezeArray#`.
