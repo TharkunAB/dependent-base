@@ -29,9 +29,10 @@ import Data.List.Sorted.Dependent (
     permSym,
  )
 import Data.Map.Dependent qualified as M
-import Data.Nat.Dependent (Nat (..), compareNat (..), plus (..))
+import Data.Nat.Dependent (LE (..), Nat (..), compareNat (..), plus (..))
 import Data.NatMap.Dependent qualified as NM
 import Data.NatSet.Dependent qualified as NS
+import Data.Queue.Dependent qualified as Q
 import Data.Relation.Dependent (natIsTotalOrder)
 import Data.Sequence.Dependent qualified as Seq
 import Data.Set.Dependent qualified as S
@@ -64,7 +65,7 @@ import Data.Tree.Dependent (
 import Data.Tree.RedBlack.Dependent qualified as RB
 import Data.Trie.Dependent qualified as Trie
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Data.Vec.Dependent (lookupVec)
+import Data.Vec.Dependent (Vec (VNil), lookupVec)
 import Prelude (Either (..), IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
@@ -591,5 +592,33 @@ main = do
     assertThrowsStrict
         "Heap.HNode left child"
         (Heap.HNode (1 :: Nat) (Seq.SSucc Seq.SZero) (error "strict-heap-left") Heap.HEmpty :: Heap.LeftistHeap compareNat NegInf (1 :: Nat))
+
+    -- Exercise length-indexed banker's Queue (FIFO order across rotations, mapQ, appendQ, fromListQ, strictness)
+    let q0 :: Q.Queue Zero Int
+        q0 = Q.emptyQ
+        q1 = Q.snocQ q0 10
+        q2 = Q.snocQ q1 20
+        q3 = Q.snocQ q2 30
+        q4 = Q.snocQ q3 40
+        q5 = Q.snocQ q4 50
+    assertBool "queue empty nullQ" (Q.nullQ q0 && Q.sizeQ q0 == 0)
+    assertBool "queue snocQ sizeQ == 5" (not (Q.nullQ q5) && Q.sizeQ q5 == 5 && Q.lengthQ q5 == (5 :: Nat))
+    assertBool "queue headQ == 10" (Q.headQ q5 == 10)
+    assertBool "queue toListQ FIFO" (Q.toListQ q5 == (10 : 20 : 30 : 40 : 50 : []))
+    case Q.unconsQ q5 of
+        (h1, q4') -> do
+            assertBool "queue unconsQ 1" (h1 == 10 && Q.headQ q4' == 20 && Q.toListQ q4' == (20 : 30 : 40 : 50 : []))
+            let q5' = Q.snocQ q4' 60
+            assertBool "queue interleaved snoc/uncons" (Q.toListQ q5' == (20 : 30 : 40 : 50 : 60 : []))
+            assertBool "queue tailQ" (Q.toListQ (Q.tailQ q5') == (30 : 40 : 50 : 60 : []))
+    assertBool "queue mapQ" (Q.toListQ (Q.mapQ (+ 1) q3) == (11 : 21 : 31 : []))
+    let qCat = Q.appendQ q2 (Q.singletonQ 99)
+    assertBool "queue appendQ" (Q.sizeQ qCat == 3 && Q.toListQ qCat == (10 : 20 : 99 : []))
+    assertBool "queue Eq across internal splits" (qCat == Q.snocQ (Q.snocQ (Q.singletonQ 10) 20) 99)
+    case Q.fromListQ ((1 :: Int) : 2 : 3 : 4 : []) of
+        Pair n qFrom -> assertBool "queue fromListQ + toVecQ" (n == (4 :: Nat) && Q.toListQ qFrom == (1 : 2 : 3 : 4 : []) && Q.fromVecQ n (Q.toVecQ qFrom) == qFrom)
+    assertThrowsStrict
+        "Queue.MkQueue front vector"
+        (Q.MkQueue (1 :: Nat) Zero LEZero (error "strict-queue-front") VNil :: Q.Queue (1 :: Nat) Int)
 
     putStrLn "dependent-containers-laws: ok"

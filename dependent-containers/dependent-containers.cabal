@@ -28,6 +28,7 @@ library
     Data.Map.Dependent
     Data.NatMap.Dependent
     Data.NatSet.Dependent
+    Data.Queue.Dependent
     Data.Sequence.Dependent
     Data.Set.Dependent
     Data.Tree.AVL.Dependent
