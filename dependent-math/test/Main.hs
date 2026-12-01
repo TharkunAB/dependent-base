@@ -8,9 +8,11 @@ module Main (main) where
 
 import Data.Algebra.Dependent qualified as Alg
 import Data.Category.Dependent qualified as Cat
+import Data.Decision (Dec (..))
 import Data.Iso.Dependent qualified as Iso
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
+import Data.Nat.Order.Dependent qualified as NatOrd
 import Data.Relation.Dependent qualified as Rel
 import Data.Type.Equality.Dependent (Inspect (..), (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
@@ -142,8 +144,30 @@ checkCategory =
             && (case Cat.reverseShuntNT of Cat.MkIsNatTrans _ nat -> case nat @Nat @Nat @Succ [two, three] of Refl -> True)
             && (case Cat.toListVecNT @(Succ Zero) of Cat.MkIsNatTrans _ nat -> case nat @Nat @Nat @Succ (Cat.MkFlipVec (VCons two VNil)) of Refl -> True)
 
+checkNatOrder :: Bool
+checkNatOrder =
+    let two = Succ (Succ Zero)
+        three = Succ two
+        four = Succ three
+     in (case NatOrd.tri two three of NatOrd.TriLt _ -> True; _ -> False)
+            && (case NatOrd.tri three two of NatOrd.TriGt k Refl _ -> k == two; _ -> False)
+            && (case NatOrd.tri two two of NatOrd.TriEq Refl -> True; _ -> False)
+            && (case NatOrd.dich two three of NatOrd.DichLe _ -> True; NatOrd.DichGt _ -> False)
+            && (case NatOrd.dich four two of NatOrd.DichGt _ -> True; NatOrd.DichLe _ -> False)
+            && (case NatOrd.decNeq two three of Yes _ -> True; No _ -> False)
+            && (case NatOrd.decNeq two two of No _ -> True; Yes _ -> False)
+            && (case NatOrd.addZeroL Zero (Refl :: plus Zero Zero :~: Zero) of Refl -> True)
+            && (case NatOrd.addZeroR Zero (Refl :: plus Zero Zero :~: Zero) of Refl -> True)
+            && ( case NatOrd.ltTrans (NatOrd.leToLtSucc (NatOrd.leRefl two)) (NatOrd.leToLtSucc (NatOrd.leRefl three)) of
+                    LESucc _ -> True
+               )
+            && ( case NatOrd.addLe three (NatOrd.ltToLe (NatOrd.leToLtSucc (NatOrd.leRefl two))) (NatOrd.leRefl two) of
+                    LESucc _ -> True
+                    LEZero -> False
+               )
+
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder
         then pure ()
         else fail "dependent-math test suite failed"

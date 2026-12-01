@@ -22,6 +22,7 @@ library
     Data.Algebra.Dependent
     Data.Category.Dependent
     Data.Iso.Dependent
+    Data.Nat.Order.Dependent
     Data.Relation.Dependent
 
   other-modules:
