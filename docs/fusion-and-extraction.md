@@ -132,28 +132,32 @@ lookupAVL = \ @k @lo @hi @h @v cmp q t ->
 
 ### Remaining tree/sequence extraction work
 
-1. **Spine strictness (`!`) on container constructors**:
-   strict bangs (`!`) are now adopted on `Data.Sequence.Dependent` (`SNat.SSucc`,
-   `Node2`/`Node3`, `Digit`, and `FingerTree.Single`/`Deep`), where GHC preserves
-   the strict marks in `.hi` interfaces and generates strict `$W` wrappers.
-   Strict bangs are also written on the retained constructors of `BST.Node`,
-   `AVL.ANode`, `RB.RNode`/`BNode`, `Heap.HNode`, `BoundedQueue`, and
-   `DTBQueue`; the current compiler accepts those bangs during type-checking
-   but does not yet emit strict `$W` wrappers for constructors with retained
-   `foreach` binders, so subtree evaluation on those nodes will become strict
-   automatically once retained-constructor strict wrappers land.
+1. **Spine strictness (`!`) on container constructors (verified at runtime)**:
+   strict bangs (`!`) are active on both ordinary indexed constructors
+   (`Data.Sequence.Dependent`: `SNat.SSucc`, `Node2`/`Node3`, `Digit`,
+   `FingerTree.Single`/`Deep`) and retained-binder constructors (`BST.Node`,
+   `AVL.ANode`, `RB.RNode`/`BNode`, `Heap.HNode`, `BoundedQueue`, `DTBQueue`).
+   `dependent-containers-laws` verifies cross-module at both `-O0` and `-O2`
+   that constructing `BST.Node`, `AVL.ANode`, `RB.RNode`, `RB.BNode`, or
+   `Heap.HNode` with a bottom subtree or balance witness throws `ErrorCall`
+   immediately.
 2. **Peano `SNat` measures in `Data.Sequence.Dependent`**:
    `Data.Sequence.Dependent` caches subtree sizes as unary Peano `SNat` values
    so `sPlusAssoc` and `splitFin` work without axioms. Pairing machine
    `Int#`/`Word#` measures with an erased `Nat` index will yield O(1)
    machine-word measure arithmetic.
 
-## 3. Linear mutable arrays (`dependent-array`)
+## 3. Linear interoperability (`dependent-linear`) and mutable arrays (`dependent-array`)
+
+`dependent-linear` builds directly on `linear-base` (`Ur`, `Consumable`,
+`Dupable`, `Movable`, and standard linear pairs `(a, b)`), adding
+`dependent-base` bridge instances, length-indexed linear vectors (`LVec n a`),
+and indexed linear state protocols (`LTrans`, `Budget n`, `LinearChannel`).
 
 `dependent-array` combines `-XDependentTypes` (type-level length `n :: Nat`,
 total bounds-checked indexing via `Fin n`, `LTNat i n`, and machine-word
-`Ix n`) with `-XLinearTypes` (linearly owned `MArray n a` supporting in-place
-updates and zero-copy `freeze :: MArray n a %1 -> Ur (Array n a)`).
+`Ix n`) with `dependent-linear` / `linear-base` (linearly owned `MArray n a`
+returning `(Ur a, MArray n a)` and zero-copy `freeze :: MArray n a %1 -> Ur (Array n a)`).
 
 Measured `-O2 -ddump-simpl` Core for an in-place swap followed by `freeze`:
 
@@ -192,7 +196,7 @@ $wswapInPlaceAndFreeze = \ @n @a i j ww ->
 
 - Length index `@n` is completely erased.
 - Zero runtime bounds checks on `readArray#` and `writeArray#`.
-- Zero `LPair`, `Ur`, or `UnsafeMkMArray` heap allocations.
+- Zero `(,)`, `Ur`, or `UnsafeMkMArray` heap allocations.
 - Exact sequential primop ordering ending in zero-copy `unsafeFreezeArray#`.
 
 ### Unboxed `ByteArray#` linear arrays (`Data.Array.Int.Dependent`)
@@ -244,7 +248,7 @@ $wswapIntInPlaceAndFreeze = \ @n i j ww ->
 - Length index `@n` is completely erased.
 - Zero runtime bounds checks on `readIntArray#` and `writeIntArray#`.
 - Zero `Int` boxing (`ipv3` and `ipv5` remain unboxed `Int#` registers across
-  reads and writes), zero `LPair`/`Ur`/`UnsafeMkMIntArray` allocations, and
+  reads and writes), zero `(,)`/`Ur`/`UnsafeMkMIntArray` allocations, and
   zero-copy `unsafeFreezeByteArray#`.
 - `sumIntArray` constant-folds `sizeOf (0 :: Int)` to `8#` and compiles to a
   tight allocation-free `Int# -> Int# -> Int#` loop over `indexIntArray#`.
