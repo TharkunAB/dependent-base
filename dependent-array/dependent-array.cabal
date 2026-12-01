@@ -24,6 +24,7 @@ library
     Data.Array.Int.Dependent
     Data.Array.Mutable.Linear.Dependent
     Data.BitSet.Dependent
+    Data.Buffer.Linear.Dependent
     Data.ByteSlice.Dependent
     Data.DisjointSet.Dependent
     Data.Matrix.Dependent

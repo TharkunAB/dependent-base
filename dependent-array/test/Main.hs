@@ -35,12 +35,13 @@ import Data.Array.Dependent (
 import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.BitSet.Dependent qualified as BS
+import Data.Buffer.Linear.Dependent qualified as Buf
 import Data.ByteSlice.Dependent qualified as Bytes
 import Data.DisjointSet.Dependent qualified as DS
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (Ur (..))
 import Data.Matrix.Dependent qualified as M
-import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
+import Data.Nat.Dependent (LE (..), LTNat, Nat (..), plus (..))
 import Data.RingBuffer.Dependent qualified as RB
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Text.UTF8.Dependent qualified as Utf8
@@ -533,5 +534,46 @@ main = do
     assertInvalidUtf8 "above U+10FFFF (F4 90 80 80)" [0xF4, 0x90, 0x80, 0x80]
     assertInvalidUtf8 "truncated 3-byte sequence" [0xE2, 0x88]
     assertInvalidUtf8 "truncated 4-byte sequence" [0xF0, 0x9F, 0x9A]
+
+    -- Capacity- and cursor-indexed linear ByteBuffer (writeWord8Buf, writeSliceBuf, writeUtf8Buf, fillWord8Buf, resetBuf, freezeBuf)
+    let le16 :: forall {a :: Nat}. LE a (16 :: Nat) -> LE a (16 :: Nat)
+        le16 x = x
+        le10Of16 :: LE (10 :: Nat) (16 :: Nat)
+        le10Of16 = LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc LEZero)))))))))
+        le5Of16 :: LE (5 :: Nat) (16 :: Nat)
+        le5Of16 = LESucc (LESucc (LESucc (LESucc (LESucc LEZero))))
+        le6Of16 :: LE (6 :: Nat) (16 :: Nat)
+        le6Of16 = LESucc (LESucc (LESucc (LESucc (LESucc (LESucc LEZero)))))
+        le8Of16 :: LE (8 :: Nat) (16 :: Nat)
+        le8Of16 = LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc LEZero)))))))
+        le1Of16 :: LTNat Zero (16 :: Nat)
+        le1Of16 = LESucc LEZero
+    case Utf8.fromAsciiExactUtf8 (5 :: Nat) "hello" of
+        Just uHello -> do
+            let bufRes :: (Int, Int, Int, String)
+                bufRes =
+                    Buf.withByteBuffer
+                        (16 :: Nat)
+                        ( \b0 ->
+                            let b1 = Buf.writeWord8Buf le1Of16 90 b0
+                                bReset = Buf.resetBuf b1
+                                b2 = Buf.writeUtf8Buf (le16 le5Of16) uHello bReset
+                                b3 = Buf.writeWord8Buf le6Of16 33 b2
+                                b4 = Buf.fillWord8Buf (2 :: Nat) le8Of16 42 b3
+                                b5 = Buf.writeSliceBuf le10Of16 (Bytes.takeBytes (2 :: Nat) bsWorld) b4
+                             in case Buf.posByteBuffer b5 of
+                                    (Ur p, b6) ->
+                                        case Buf.capByteBuffer b6 of
+                                            (Ur c, b7) ->
+                                                case Buf.remainingByteBuffer b7 of
+                                                    (Ur remB, b8) ->
+                                                        case Buf.freezeBuf b8 of
+                                                            Ur frozen -> Ur (p, c, remB, Bytes.toAsciiString frozen)
+                        )
+            assertBool "ByteBuffer write/reset/utf8/fill/slice/freeze" (bufRes == (10, 16, 6, "hello!**wo"))
+            let discarded :: ()
+                discarded = Buf.withByteBuffer (4 :: Nat) Buf.consumeBuf
+            assertBool "ByteBuffer consumeBuf" (discarded == ())
+        Nothing -> error "expected valid 5-byte ASCII Utf8Text"
 
     putStrLn "dependent-array-laws: ok"
