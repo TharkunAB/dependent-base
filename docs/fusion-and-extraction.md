@@ -122,8 +122,13 @@ lookupAVL = \ @k @lo @hi @h @v cmp q t ->
   constraints directly into zero-bit `~#` coercions, giving each Red-Black node
   the exact 4 payload words `(k0, v, l, r)` of an unverified Red-Black tree
   while statically enforcing ordering, color, and uniform black-height.
+- `Heap.HNode` (`Data.Heap.Dependent`) places `(r ~ Succ rr, isNotGT (cmpExt cmp lo (Key x)) ~ True, leNatBool rr rl ~ True)`
+  in the `(~) =>` context after `foreach (x :: k) ->`. GHC unboxes all three
+  constraints into zero-bit `~#` coercions, giving each Leftist Heap node the
+  exact 4 payload words `(x, rank, l, r)` of an unverified Okasaki leftist heap
+  while statically enforcing min-heap order and the leftist rank invariant.
 - All `forall` index parameters (`@k`, `@lo`, `@hi`, `@h`, `@hl`, `@hr`, `@c`,
-  `@cl`, `@cr`, `@bh`, `@bh'`) erase completely.
+  `@cl`, `@cr`, `@bh`, `@bh'`, `@r`, `@rl`, `@rr`) erase completely.
 
 ### Remaining tree/sequence extraction work
 
@@ -237,3 +242,12 @@ $wswapIntInPlaceAndFreeze = \ @n i j ww ->
   zero-copy `unsafeFreezeByteArray#`.
 - `sumIntArray` constant-folds `sizeOf (0 :: Int)` to `8#` and compiles to a
   tight allocation-free `Int# -> Int# -> Int#` loop over `indexIntArray#`.
+- `appendArray` and `appendIntArray` erase `@m` and `@n` and compile directly
+  to `newArray#`/`newByteArray#`, two bulk `copyArray#`/`copyByteArray#`
+  primops, and zero-copy `unsafeFreezeArray#`/`unsafeFreezeByteArray#`.
+- `sliceArray` and `sliceIntArray` carry GHC demand signature
+  `<1L><1L><A><1!P(L)>`: the `LE (plus off len) n` proof argument is marked
+  absent (`<A>`) and dropped completely, while `sliceArray` compiles to a
+  single `cloneArray#` primop and `sliceIntArray` multiplies by literal `8#`
+  and compiles to `newByteArray#` + `copyByteArray#` + `unsafeFreezeByteArray#`
+  with zero runtime bounds checks.

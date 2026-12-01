@@ -4,8 +4,9 @@ This repository hosts the core standard library monorepo for Dependent Haskell:
 
 - **`dependent-base`** (repository root): core runtime datatypes, certified total operations, indexed vectors and lists, decision procedures, and proof combinators. Strictly `base`-only and buildable standalone.
 - **`dependent-math`** (`dependent-math/`): isomorphisms and equivalences, order and relation theory, algebraic structures with verified laws, fixed points, abstract rewriting systems, and category theory.
-- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, zero-bit bound-indexed BST, balanced AVL, and Red-Black trees, binary radix tries (`NatMap`/`NatSet`), big-endian machine-word Patricia tries (`IntMap`/`IntSet`), size-indexed 2-3 finger trees, ordered maps and sets, and certified rose trees.
-- **`dependent-array`** (`dependent-array/`): length-indexed immutable arrays and linear mutable arrays (both boxed `Array#` and unboxed `ByteArray#` `IntArray`) combining `-XDependentTypes` (total bounds-checked `Fin`/`LTNat`/`Ix` indexing) with `-XLinearTypes` (in-place mutation and zero-copy safe `freeze`).
+- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, zero-bit bound-indexed BST, balanced AVL, and Red-Black trees, zero-bit Leftist priority queues with verified `heapSort`, binary radix tries (`NatMap`/`NatSet`), big-endian machine-word Patricia tries (`IntMap`/`IntSet`), size-indexed 2-3 finger trees, ordered maps and sets, and certified rose trees.
+- **`dependent-array`** (`dependent-array/`): length-indexed immutable arrays and linear mutable arrays (both boxed `Array#` and unboxed `ByteArray#` `IntArray`) combining `-XDependentTypes` (total bounds-checked `Fin`/`LTNat`/`Ix` indexing and bulk `append`/`slice`) with `-XLinearTypes` (in-place mutation and zero-copy safe `freeze`).
+- **`dependent-transformers`** (`dependent-transformers/`): composable verified monad transformers (`IdentityT`, `ReaderT`, `StateT`, `ExceptT`) with FunExt-free setoid monad laws, Moggi/Liang-Hudak-Jones transformer lifting laws, and Reader/Put-Get State/Exception algebraic laws.
 
 `dependent-base` follows the module organization of [`linear-base`](https://github.com/tweag/linear-base): modules re-export GHC `base` runtime datatypes directly (`Bool`, `Maybe`, `Either`, `(,)`, `[]`, `NonEmpty`, `Ordering`, `Void`, `(:~:)`, `(:~~:)`, `Sigma`, `Exists`) without wrapper types or data copying, and pair them with certified total operations and proof combinators.
 
@@ -83,11 +84,12 @@ plusZeroSucc = plusZero . Succ
 | `Data.Tree.BST.Dependent` | Extended bounds (`Ext`, `cmpExt`), intrinsically bound-indexed `BST` with zero-bit `(~)` proofs (4-word node layout matching `PlainBST`), and the promotable `PlainBST` model with lookup laws (`lookupPlainEmpty`, `lookupPlainInsertSame`, `lookupPlainInsertOther`) |
 | `Data.Tree.AVL.Dependent` | Intrinsically bound-indexed and height-balanced AVL trees (`AVL`, `Balance`, all four LL/LR/RL/RR rotations, single-object 5-word node layout with zero proof words) and height-erased `AVLMap` |
 | `Data.Tree.RedBlack.Dependent` | Intrinsically bound-indexed, color-invariant, and black-height-balanced Red-Black trees (`RB`, Okasaki insertion, single-object 4-word node layout with zero-bit `(~)` proofs) and root-blackened `RBMap` |
+| `Data.Heap.Dependent` | Intrinsically min-heap-ordered and rank-balanced Leftist priority queues (`LeftistHeap`, `MinHeap`, 4-word node layout with zero-bit `(~)` order/rank proofs, O(1) `findMin` and bound weakening, O(log n) `mergeHeap`/`insertHeap`/`deleteMin`, and O(n log n) verified `heapSort` returning `SortedList`) |
 | `Data.NatMap.Dependent` | Canonical binary natural keys (`Pos`, `BinNat`), sparse O(log k) binary radix tries (`PosMap`, `NatMap`) with pruning deletion, and verified lookup/insert/delete/map specification laws |
 | `Data.NatSet.Dependent` | Sparse O(log k) binary radix sets (`PosSet`, `NatSet`) with union, intersection, difference, pruning deletion, and verified propositional set-algebra laws |
 | `Data.IntMap.Dependent` | Big-endian radix Patricia trie (`IntMap`) keyed by machine `Int` with statically non-empty internal `BinTree` nodes, O(min(n, W)) lookup/insert/delete/union/intersection/difference, signed ascending `toAscList`, and structural invariant verifier |
 | `Data.IntSet.Dependent` | Big-endian radix Patricia set (`IntSet`) over machine `Int` keys backed by `Data.IntMap.Dependent` |
-| `Data.Sequence.Dependent` | Size-indexed 2-3 finger trees (`Seq`, `FingerTree`) with O(1) amortized `consSeq`/`snocSeq`/`viewLSeq`/`viewRSeq`, total non-empty `headSeq`/`lastSeq`, and O(log n) total bounds-checked `indexSeq` |
+| `Data.Sequence.Dependent` | Size-indexed 2-3 finger trees (`Seq`, `FingerTree`) with O(1) amortized `consSeq`/`snocSeq`/`viewLSeq`/`viewRSeq`, O(log(min(m, n))) `appendSeq`, `reverseSeq`, `splitAtSeq`/`takeSeq`/`dropSeq`, total non-empty `headSeq`/`lastSeq`, and O(log n) total bounds-checked `indexSeq` |
 | `Data.Map.Dependent` | Intrinsically ordered finite maps (`Map`) backed by `BST` |
 | `Data.Set.Dependent` | Intrinsically ordered finite sets (`Set`) backed by unit-valued `Map` |
 | `Data.Tree.Dependent` | Certified rose trees (`Tree`), `AllTree`/`AnyTree` predicates and decision procedures, and verified size and functor laws |
@@ -98,8 +100,18 @@ plusZeroSucc = plusZero . Succ
 | --- | --- |
 | `Data.Linear.Dependent` | Minimal linear-type combinators (`Ur`, `unur`, `mapUr`, `LPair`, `unLPair`, `lSwap`) |
 | `Data.Array.Mutable.Linear.Dependent` | Linearly owned length-indexed mutable arrays (`MArray n a`), `allocArray`, `thaw`, `size`, zero-bounds-check `read`/`readIx`/`write`/`writeIx`/`modifyIx`/`swap`/`swapIx`, `fillWithIx`, and zero-copy safe `freeze` |
-| `Data.Array.Dependent` | Length-indexed immutable arrays (`Array n a`), machine-word verified indices (`Ix n`), `replicateArray`, `tabulateArray`, `tabulateIxArray`, `fromVecArray`/`toVecArray`, `indexArray`/`indexArrayIx`/`indexArrayAt`, `foldlArray`, `mapArray`, `zipWithArray`, `reverseArray`, and `updateArray` |
-| `Data.Array.Int.Dependent` | Length-indexed unboxed `Int` arrays (`IntArray n`, `ByteArray#`) and linear mutable `MIntArray n` (`MutableByteArray#`) with zero-bounds-check unboxed `Int#` reads/writes, zero-copy `freezeIntArray`, `sumIntArray`, `mapIntArray`, `zipWithIntArray`, and `reverseIntArray` |
+| `Data.Array.Dependent` | Length-indexed immutable arrays (`Array n a`), machine-word verified indices (`Ix n`), `replicateArray`, `tabulateArray`, `tabulateIxArray`, `fromVecArray`/`toVecArray`, `indexArray`/`indexArrayIx`/`indexArrayAt`, `foldlArray`, `mapArray`, `zipWithArray`, `reverseArray`, `updateArray`, and bulk `appendArray`/`sliceArray`/`takeArray`/`dropArray`/`splitAtArray` |
+| `Data.Array.Int.Dependent` | Length-indexed unboxed `Int` arrays (`IntArray n`, `ByteArray#`) and linear mutable `MIntArray n` (`MutableByteArray#`) with zero-bounds-check unboxed `Int#` reads/writes, zero-copy `freezeIntArray`, `sumIntArray`, `mapIntArray`, `zipWithIntArray`, `reverseIntArray`, and bulk `appendIntArray`/`sliceIntArray`/`takeIntArray`/`dropIntArray`/`splitAtIntArray` |
+
+### `dependent-transformers`
+
+| Module | Contents |
+| --- | --- |
+| `Control.Monad.Lawful.Dependent` | FunExt-free setoid monad (`LawfulMonad`) and transformer (`LawfulMonadTrans`) classes, type-level bridges (`MonadEq`, `PureOp`, `BindOp`, `LiftOp`), and verified base instances (`Identity`, `Maybe`, `Either`) |
+| `Control.Monad.Trans.Identity.Dependent` | Verified `IdentityT` transformer with `LawfulMonad` and `LawfulMonadTrans` (`liftReturn`, `liftBind`) instances |
+| `Control.Monad.Trans.Reader.Dependent` | Verified `ReaderT` transformer with pointwise `ReaderTEq`, `ask`/`asks`/`local`, lifting laws, and Reader algebraic laws (`localId`, `localComp`, `askLocal`, `askBindDrop`) |
+| `Control.Monad.Trans.State.Dependent` | Verified `StateT` transformer with pointwise `StateTEq`, `get`/`put`/`gets`/`modify`/`evalStateT`/`execStateT`, lifting laws, and all four Put-Get laws (`putPut`, `putGet`, `getPut`, `getGet`) |
+| `Control.Monad.Trans.Except.Dependent` | Verified `ExceptT` transformer with `ExceptTEq`, `throwE`/`catchE`, lifting laws, and exception algebraic laws (`throwBind`, `catchPure`, `catchThrow`, `catchAssoc`) |
 
 ## Building and testing
 
@@ -131,12 +143,13 @@ cabal test --with-compiler=/path/to/ghc dependent-base
 ### `dependent-containers` next additions
 
 - **Balanced `Map`/`Set` migration and deletion**: expose `AVL` and `RedBlack` deletion and set operations (`union`, `intersection`, `difference`).
-- **Finger-tree concatenation and splitting**: O(log(min(m, n))) `appendSeq` (`><`) and `splitAtSeq` on `Data.Sequence.Dependent`.
+- **O(log(min(m, n))) `splitAtSeq` and machine-word measures**: upgrade `Data.Sequence.Dependent` splitting to logarithmic `splitTree` and pair `Int#` cached sizes with erased `Nat` indices.
 
 ### Future packages
 
-- **Primitive arrays (`dependent-array` expansion)**: `Prim`-polymorphic unboxed `ByteArray#` arrays (`Double`, `Word`, `Int64`), O(1) in-place sorting/partitioning, and verified slicing (`Slice n a`).
-- **Longer-term libraries**: `dependent-transformers`, `dependent-mtl`, and `dependent-stm`.
+- **Primitive arrays (`dependent-array` expansion)**: `Prim`-polymorphic unboxed `ByteArray#` arrays (`Double`, `Word`, `Int64`) and O(1) in-place sorting/partitioning.
+- **Monad transformer expansion (`dependent-transformers`)**: `WriterT`, `RWST`, `ContT`, and `dependent-mtl` class lifts.
+- **Longer-term libraries**: `dependent-stm`.
 
 ## License
 
