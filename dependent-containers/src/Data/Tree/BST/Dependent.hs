@@ -79,8 +79,8 @@ data BST (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (v :: Typ
         foreach (k0 :: k) ->
         (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
         v ->
-        BST cmp lo (Key k0) v ->
-        BST cmp (Key k0) hi v ->
+        !(BST cmp lo (Key k0) v) ->
+        !(BST cmp (Key k0) hi v) ->
         BST cmp lo hi v
 
 -- | The empty bounded binary search tree.

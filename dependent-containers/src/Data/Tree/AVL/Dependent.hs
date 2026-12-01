@@ -80,16 +80,16 @@ data AVL (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (h :: Nat
         foreach (k0 :: k) ->
         forall (hl :: Nat) (hr :: Nat).
         (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
-        Balance hl hr h ->
+        !(Balance hl hr h) ->
         v ->
-        AVL cmp lo (Key k0) hl v ->
-        AVL cmp (Key k0) hi hr v ->
+        !(AVL cmp lo (Key k0) hl v) ->
+        !(AVL cmp (Key k0) hi hr v) ->
         AVL cmp lo hi h v
 
 -- | Result of inserting into an AVL tree of height @h@: either unchanged height or @Succ h@.
 data InsertAVL (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (h :: Nat) (v :: Type) where
-    SameH :: AVL cmp lo hi h v -> InsertAVL cmp lo hi h v
-    GrowH :: AVL cmp lo hi (Succ h) v -> InsertAVL cmp lo hi h v
+    SameH :: !(AVL cmp lo hi h v) -> InsertAVL cmp lo hi h v
+    GrowH :: !(AVL cmp lo hi (Succ h) v) -> InsertAVL cmp lo hi h v
 
 -- | Transitivity of strict 'LT' on lifted extended bounds 'cmpExt'.
 cmpExtTrans ::

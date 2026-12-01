@@ -84,23 +84,23 @@ data RB (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (c :: Colo
         foreach (k0 :: k) ->
         (c ~ R, cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
         v ->
-        RB cmp lo (Key k0) B bh v ->
-        RB cmp (Key k0) hi B bh v ->
+        !(RB cmp lo (Key k0) B bh v) ->
+        !(RB cmp (Key k0) hi B bh v) ->
         RB cmp lo hi c bh v
     BNode ::
         foreach (k0 :: k) ->
         forall (cl :: Color) (cr :: Color) (bh' :: Nat).
         (c ~ B, bh ~ Succ bh', cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
         v ->
-        RB cmp lo (Key k0) cl bh' v ->
-        RB cmp (Key k0) hi cr bh' v ->
+        !(RB cmp lo (Key k0) cl bh' v) ->
+        !(RB cmp (Key k0) hi cr bh' v) ->
         RB cmp lo hi c bh v
 
 -- | Valid Red-Black tree of black-height @bh@ with an existential root color.
 data AnyRB (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (bh :: Nat) (v :: Type) where
     MkAnyRB ::
         forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {c :: Color} {bh :: Nat} {v}.
-        RB cmp lo hi c bh v ->
+        !(RB cmp lo hi c bh v) ->
         AnyRB cmp lo hi bh v
 
 {- | Intermediate insertion result: either a valid Red-Black tree ('AlmostOK')
@@ -110,7 +110,7 @@ which the enclosing 'BNode' rebalances immediately.
 data AlmostRB (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (bh :: Nat) (v :: Type) where
     AlmostOK ::
         forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {c :: Color} {bh :: Nat} {v}.
-        RB cmp lo hi c bh v ->
+        !(RB cmp lo hi c bh v) ->
         AlmostRB cmp lo hi bh v
     AlmostRR ::
         forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {bh :: Nat} {v}.
@@ -118,8 +118,8 @@ data AlmostRB (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (bh 
         forall (cl :: Color) (cr :: Color).
         (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
         v ->
-        RB cmp lo (Key k0) cl bh v ->
-        RB cmp (Key k0) hi cr bh v ->
+        !(RB cmp lo (Key k0) cl bh v) ->
+        !(RB cmp (Key k0) hi cr bh v) ->
         AlmostRB cmp lo hi bh v
 
 cmpOrdW ::

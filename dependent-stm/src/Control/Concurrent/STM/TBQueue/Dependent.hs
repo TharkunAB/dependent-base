@@ -80,9 +80,9 @@ data BoundedQueue (cap :: Nat) (a :: Type) where
         foreach (backLen :: Nat) ->
         foreach (sz :: Nat) ->
         (sz ~ plus backLen frontLen) =>
-        LE sz cap ->
-        Vec a frontLen ->
-        Vec a backLen ->
+        !(LE sz cap) ->
+        !(Vec a frontLen) ->
+        !(Vec a backLen) ->
         BoundedQueue cap a
 
 -- | Construct an empty 'BoundedQueue' of capacity @cap@.
@@ -145,8 +145,8 @@ data DTBQueue (cap :: Nat) (a :: Type) where
         forall {cap :: Nat} {a :: Type}.
         foreach (cap0 :: Nat) ->
         (cap ~ cap0) =>
-        LTNat Zero cap0 ->
-        TVar (BoundedQueue cap0 a) ->
+        !(LTNat Zero cap0) ->
+        !(TVar (BoundedQueue cap0 a)) ->
         DTBQueue cap a
 
 -- | Allocate a bounded STM queue with statically verified positive capacity @0 < cap@.

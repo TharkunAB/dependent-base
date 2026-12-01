@@ -72,7 +72,7 @@ node caches its subtree size as an 'SNat' witness, serving two purposes:
 -- | Structural singleton witness for a Peano 'Nat' size.
 data SNat (n :: Nat) where
     SZero :: SNat Zero
-    SSucc :: forall {n :: Nat}. SNat n -> SNat (Succ n)
+    SSucc :: forall {n :: Nat}. !(SNat n) -> SNat (Succ n)
 
 -- | Convert a runtime Peano 'Nat' to a structural size witness 'SNat'.
 natToSNat :: foreach (n :: Nat) -> SNat n
@@ -146,16 +146,16 @@ instance Measured (Elem a) where
 data Node (f :: Nat -> Type) (n :: Nat) where
     Node2 ::
         forall {f :: Nat -> Type} {a :: Nat} {b :: Nat}.
-        SNat (plus a b) ->
-        f a ->
-        f b ->
+        !(SNat (plus a b)) ->
+        !(f a) ->
+        !(f b) ->
         Node f (plus a b)
     Node3 ::
         forall {f :: Nat -> Type} {a :: Nat} {b :: Nat} {c :: Nat}.
-        SNat (plus a (plus b c)) ->
-        f a ->
-        f b ->
-        f c ->
+        !(SNat (plus a (plus b c))) ->
+        !(f a) ->
+        !(f b) ->
+        !(f c) ->
         Node f (plus a (plus b c))
 
 node2 ::
@@ -181,20 +181,20 @@ instance Measured (Node f) where
 
 -- | Buffer of one to four elements at the prefix or suffix of a finger tree.
 data Digit (f :: Nat -> Type) (n :: Nat) where
-    One :: forall {f :: Nat -> Type} {a :: Nat}. f a -> Digit f a
-    Two :: forall {f :: Nat -> Type} {a :: Nat} {b :: Nat}. f a -> f b -> Digit f (plus a b)
+    One :: forall {f :: Nat -> Type} {a :: Nat}. !(f a) -> Digit f a
+    Two :: forall {f :: Nat -> Type} {a :: Nat} {b :: Nat}. !(f a) -> !(f b) -> Digit f (plus a b)
     Three ::
         forall {f :: Nat -> Type} {a :: Nat} {b :: Nat} {c :: Nat}.
-        f a ->
-        f b ->
-        f c ->
+        !(f a) ->
+        !(f b) ->
+        !(f c) ->
         Digit f (plus a (plus b c))
     Four ::
         forall {f :: Nat -> Type} {a :: Nat} {b :: Nat} {c :: Nat} {d :: Nat}.
-        f a ->
-        f b ->
-        f c ->
-        f d ->
+        !(f a) ->
+        !(f b) ->
+        !(f c) ->
+        !(f d) ->
         Digit f (plus a (plus b (plus c d)))
 
 instance (Measured f) => Measured (Digit f) where
@@ -206,13 +206,13 @@ instance (Measured f) => Measured (Digit f) where
 -- | Size-indexed 2-3 finger tree storing @n@ leaves.
 data FingerTree (f :: Nat -> Type) (n :: Nat) where
     Empty :: FingerTree f Zero
-    Single :: forall {f :: Nat -> Type} {n :: Nat}. f n -> FingerTree f n
+    Single :: forall {f :: Nat -> Type} {n :: Nat}. !(f n) -> FingerTree f n
     Deep ::
         forall {f :: Nat -> Type} {l :: Nat} {m :: Nat} {r :: Nat}.
-        SNat (plus l (plus m r)) ->
-        Digit f l ->
-        FingerTree (Node f) m ->
-        Digit f r ->
+        !(SNat (plus l (plus m r))) ->
+        !(Digit f l) ->
+        !(FingerTree (Node f) m) ->
+        !(Digit f r) ->
         FingerTree f (plus l (plus m r))
 
 deep ::

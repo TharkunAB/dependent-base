@@ -79,16 +79,16 @@ data LeftistHeap (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (r :: Nat) wher
         foreach (x :: k) ->
         forall (rl :: Nat) (rr :: Nat).
         (r ~ Succ rr, isNotGT (cmpExt cmp lo (Key x)) ~ True, leNatBool rr rl ~ True) =>
-        SNat (Succ rr) ->
-        LeftistHeap cmp (Key x) rl ->
-        LeftistHeap cmp (Key x) rr ->
+        !(SNat (Succ rr)) ->
+        !(LeftistHeap cmp (Key x) rl) ->
+        !(LeftistHeap cmp (Key x) rr) ->
         LeftistHeap cmp lo r
 
 -- | Leftist heap with an existential rank at lower bound @lo@.
 data SomeRankHeap (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) where
     MkSomeRankHeap ::
         forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {r :: Nat}.
-        LeftistHeap cmp lo r ->
+        !(LeftistHeap cmp lo r) ->
         SomeRankHeap cmp lo
 
 -- | Read the cached right-spine rank of a 'LeftistHeap' in O(1).
