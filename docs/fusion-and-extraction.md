@@ -116,8 +116,14 @@ lookupAVL = \ @k @lo @hi @h @v cmp q t ->
   `PlainBST.PNode`, with zero proof words (`co`, `co1` are zero-bit coercions).
 - `AVL.ANode` uses a single heap object of 5 payload words `(k0, bal, v, l, r)`,
   with zero proof words and no wrapper indirection.
-- All `forall` index parameters (`@k`, `@lo`, `@hi`, `@h`, `@hl`, `@hr`) erase
-  completely.
+- `RB.RNode` and `RB.BNode` (`Data.Tree.RedBlack.Dependent`) place
+  `c ~ R` / `(c ~ B, bh ~ Succ bh')` alongside both bound equalities in the
+  `(~) =>` context after `foreach (k0 :: k) ->`. GHC unboxes all 3–4 equality
+  constraints directly into zero-bit `~#` coercions, giving each Red-Black node
+  the exact 4 payload words `(k0, v, l, r)` of an unverified Red-Black tree
+  while statically enforcing ordering, color, and uniform black-height.
+- All `forall` index parameters (`@k`, `@lo`, `@hi`, `@h`, `@hl`, `@hr`, `@c`,
+  `@cl`, `@cr`, `@bh`, `@bh'`) erase completely.
 
 ### Remaining tree/sequence extraction work
 
@@ -177,3 +183,57 @@ $wswapInPlaceAndFreeze = \ @n @a i j ww ->
 - Zero runtime bounds checks on `readArray#` and `writeArray#`.
 - Zero `LPair`, `Ur`, or `UnsafeMkMArray` heap allocations.
 - Exact sequential primop ordering ending in zero-copy `unsafeFreezeArray#`.
+
+### Unboxed `ByteArray#` linear arrays (`Data.Array.Int.Dependent`)
+
+`Data.Array.Int.Dependent` pairs length-indexed immutable `IntArray n`
+(`ByteArray#`) with linear mutable `MIntArray n` (`MutableByteArray# RealWorld`)
+and zero-copy `freezeIntArray` (`unsafeFreezeByteArray#`).
+
+Measured `-O2 -ddump-simpl` Core for an in-place swap followed by `freezeIntArray`:
+
+```haskell
+swapIntInPlaceAndFreeze :: forall {n :: Nat}. IA.Ix n -> IA.Ix n -> IA.IntArray n -> IA.IntArray n
+swapIntInPlaceAndFreeze i j arr =
+    IA.thawIntArray arr (\marr -> IA.freezeIntArray (IA.swapMIntArrayIx i j marr))
+```
+
+compiles to:
+
+```text
+$wswapIntInPlaceAndFreeze
+  :: forall (n :: Nat). Ix n -> Ix n -> ByteArray# -> ByteArray#
+$wswapIntInPlaceAndFreeze = \ @n i j ww ->
+  runRW# (\ s0 ->
+    let { bytes# = sizeofByteArray# ww } in
+    case newByteArray# bytes# s0 of { (# ipv, ipv1 #) ->
+    case copyByteArray# ww 0# ipv1 0# bytes# ipv of { __DEFAULT ->
+    case i of { UnsafeMkIx i# ->
+    runRW# (\ s ->
+      case readIntArray# ipv1 i# s of { (# _, ipv3 #) ->
+      case j of { UnsafeMkIx i#1 ->
+      runRW# (\ s1 ->
+        case readIntArray# ipv1 i#1 s1 of { (# _, ipv5 #) ->
+        runRW# (\ s2 ->
+          case writeIntArray# ipv1 i# ipv5 s2 of { __DEFAULT ->
+          runRW# (\ s3 ->
+            case writeIntArray# ipv1 i#1 ipv3 s3 of { __DEFAULT ->
+            runRW# (\ s4 ->
+              case unsafeFreezeByteArray# ipv1 s4 of { (# _, ba# #) -> ba# })
+            })
+          })
+        })
+      }
+      })
+    }
+    }
+    })
+```
+
+- Length index `@n` is completely erased.
+- Zero runtime bounds checks on `readIntArray#` and `writeIntArray#`.
+- Zero `Int` boxing (`ipv3` and `ipv5` remain unboxed `Int#` registers across
+  reads and writes), zero `LPair`/`Ur`/`UnsafeMkMIntArray` allocations, and
+  zero-copy `unsafeFreezeByteArray#`.
+- `sumIntArray` constant-folds `sizeOf (0 :: Int)` to `8#` and compiles to a
+  tight allocation-free `Int# -> Int# -> Int#` loop over `indexIntArray#`.

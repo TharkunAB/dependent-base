@@ -4,8 +4,8 @@ This repository hosts the core standard library monorepo for Dependent Haskell:
 
 - **`dependent-base`** (repository root): core runtime datatypes, certified total operations, indexed vectors and lists, decision procedures, and proof combinators. Strictly `base`-only and buildable standalone.
 - **`dependent-math`** (`dependent-math/`): isomorphisms and equivalences, order and relation theory, algebraic structures with verified laws, fixed points, abstract rewriting systems, and category theory.
-- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, zero-bit bound-indexed BST and balanced AVL trees, binary radix tries, size-indexed 2-3 finger trees, ordered maps and sets, and certified rose trees.
-- **`dependent-array`** (`dependent-array/`): length-indexed immutable arrays and linear mutable arrays combining `-XDependentTypes` (total bounds-checked `Fin`/`LTNat`/`Ix` indexing) with `-XLinearTypes` (in-place mutation and zero-copy safe `freeze`).
+- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, zero-bit bound-indexed BST, balanced AVL, and Red-Black trees, binary radix tries (`NatMap`/`NatSet`), big-endian machine-word Patricia tries (`IntMap`/`IntSet`), size-indexed 2-3 finger trees, ordered maps and sets, and certified rose trees.
+- **`dependent-array`** (`dependent-array/`): length-indexed immutable arrays and linear mutable arrays (both boxed `Array#` and unboxed `ByteArray#` `IntArray`) combining `-XDependentTypes` (total bounds-checked `Fin`/`LTNat`/`Ix` indexing) with `-XLinearTypes` (in-place mutation and zero-copy safe `freeze`).
 
 `dependent-base` follows the module organization of [`linear-base`](https://github.com/tweag/linear-base): modules re-export GHC `base` runtime datatypes directly (`Bool`, `Maybe`, `Either`, `(,)`, `[]`, `NonEmpty`, `Ordering`, `Void`, `(:~:)`, `(:~~:)`, `Sigma`, `Exists`) without wrapper types or data copying, and pair them with certified total operations and proof combinators.
 
@@ -69,6 +69,7 @@ plusZeroSucc = plusZero . Succ
 | `Data.Iso.Dependent` | `Iff`, `Embed`, `Iso` (`MkIso`), `FunExt`, combinators (`isoRefl`, `isoSym`, `isoTrans`), structural congruences (`Either`, `(,)`, `Maybe`, `[]`, `Vec`), type-semiring isomorphisms, and exponential `Iff` equivalences |
 | `Data.Relation.Dependent` | `Rel`, relation properties, `EquivalenceBundle`, `PreorderBundle`, `PartialOrderBundle`, `OrdW`, `NotGT`, `IsTotalOrder`, `TotalOrderBundle`, canonical `Nat`/`Bool`/`Ordering` total orders, and impredicative `Leibniz` equality |
 | `Data.Nat.Order.Dependent` | Peano `LE`/`LTNat` order algebra, transitivity and weakening laws, constructive trichotomy (`Tri`) and dichotomy (`Dich`), constructive apartness (`Neq`), and additive order monotonicity |
+| `Data.List.Thinning.Dependent` | Indexed list lookup (`Lookup`, `lookupUnique`, `lookupDec`), structural length (`Len`), indexed insertion (`Insert`), de Bruijn / simplicial coface shifting and thickening (`shiftVar`, `thick`, `shiftVarShiftVar`, `thickShiftVar`, `shiftVarThick`), bounded `Fin` shifting and McBride thickening (`shiftFinAt`, `ThickFinView`, `thickFinView`), and order-preserving injections (`Thin`) |
 | `Data.Lattice.FixedPoint.Dependent` | Finite-height Kleene / Knaster-Tarski least prefixed points (`leastPrefixedPoint`) and dual greatest postfixed points (`greatestPostfixedPoint`) with slack-measure termination, soundness/minimality proofs, and pointwise list lifting (`ListLE`, `listSlack`) |
 | `Data.Relation.Rewriting.Dependent` | Abstract Rewriting Systems: reflexive-transitive closure (`Star`), convertibility (`Conv`), joinability (`Join`), deterministic normal-form uniqueness, Takahashi complete-development confluence chain, sandwich confluence, and 0-or-1-step weak simulation lifting |
 | `Data.Algebra.Dependent` | Law records (`IsSemigroup`, `IsMonoid`, `IsCommutativeMonoid`, `IsSemiring`), first-class bundles, homomorphisms (`IsSemigroupHom`, `IsMonoidHom`), generic laws (identity uniqueness, homomorphism composition), and canonical `Nat`/`Bool`/`[]`/`Ordering` instances |
@@ -81,7 +82,11 @@ plusZeroSucc = plusZero . Succ
 | `Data.List.Sorted.Dependent` | Comparator-polymorphic `Sorted`, `SortedList`, inductive `Perm`, `decSorted`, and certified insertion sort (`insertSortSorted`, `insertSortPerm`) |
 | `Data.Tree.BST.Dependent` | Extended bounds (`Ext`, `cmpExt`), intrinsically bound-indexed `BST` with zero-bit `(~)` proofs (4-word node layout matching `PlainBST`), and the promotable `PlainBST` model with lookup laws (`lookupPlainEmpty`, `lookupPlainInsertSame`, `lookupPlainInsertOther`) |
 | `Data.Tree.AVL.Dependent` | Intrinsically bound-indexed and height-balanced AVL trees (`AVL`, `Balance`, all four LL/LR/RL/RR rotations, single-object 5-word node layout with zero proof words) and height-erased `AVLMap` |
+| `Data.Tree.RedBlack.Dependent` | Intrinsically bound-indexed, color-invariant, and black-height-balanced Red-Black trees (`RB`, Okasaki insertion, single-object 4-word node layout with zero-bit `(~)` proofs) and root-blackened `RBMap` |
 | `Data.NatMap.Dependent` | Canonical binary natural keys (`Pos`, `BinNat`), sparse O(log k) binary radix tries (`PosMap`, `NatMap`) with pruning deletion, and verified lookup/insert/delete/map specification laws |
+| `Data.NatSet.Dependent` | Sparse O(log k) binary radix sets (`PosSet`, `NatSet`) with union, intersection, difference, pruning deletion, and verified propositional set-algebra laws |
+| `Data.IntMap.Dependent` | Big-endian radix Patricia trie (`IntMap`) keyed by machine `Int` with statically non-empty internal `BinTree` nodes, O(min(n, W)) lookup/insert/delete/union/intersection/difference, signed ascending `toAscList`, and structural invariant verifier |
+| `Data.IntSet.Dependent` | Big-endian radix Patricia set (`IntSet`) over machine `Int` keys backed by `Data.IntMap.Dependent` |
 | `Data.Sequence.Dependent` | Size-indexed 2-3 finger trees (`Seq`, `FingerTree`) with O(1) amortized `consSeq`/`snocSeq`/`viewLSeq`/`viewRSeq`, total non-empty `headSeq`/`lastSeq`, and O(log n) total bounds-checked `indexSeq` |
 | `Data.Map.Dependent` | Intrinsically ordered finite maps (`Map`) backed by `BST` |
 | `Data.Set.Dependent` | Intrinsically ordered finite sets (`Set`) backed by unit-valued `Map` |
@@ -94,6 +99,7 @@ plusZeroSucc = plusZero . Succ
 | `Data.Linear.Dependent` | Minimal linear-type combinators (`Ur`, `unur`, `mapUr`, `LPair`, `unLPair`, `lSwap`) |
 | `Data.Array.Mutable.Linear.Dependent` | Linearly owned length-indexed mutable arrays (`MArray n a`), `allocArray`, `thaw`, `size`, zero-bounds-check `read`/`readIx`/`write`/`writeIx`/`modifyIx`/`swap`/`swapIx`, `fillWithIx`, and zero-copy safe `freeze` |
 | `Data.Array.Dependent` | Length-indexed immutable arrays (`Array n a`), machine-word verified indices (`Ix n`), `replicateArray`, `tabulateArray`, `tabulateIxArray`, `fromVecArray`/`toVecArray`, `indexArray`/`indexArrayIx`/`indexArrayAt`, `foldlArray`, `mapArray`, `zipWithArray`, `reverseArray`, and `updateArray` |
+| `Data.Array.Int.Dependent` | Length-indexed unboxed `Int` arrays (`IntArray n`, `ByteArray#`) and linear mutable `MIntArray n` (`MutableByteArray#`) with zero-bounds-check unboxed `Int#` reads/writes, zero-copy `freezeIntArray`, `sumIntArray`, `mapIntArray`, `zipWithIntArray`, and `reverseIntArray` |
 
 ## Building and testing
 
@@ -119,18 +125,17 @@ cabal test --with-compiler=/path/to/ghc dependent-base
 
 ### `dependent-math` next additions
 
-- **Indexed list lookup and order-preserving injections**: `Lookup`, `Len`, `Insert`, and simplicial thinning/thickening (`Delta_+`) commutation and cancellation laws (including `Fin`-indexed `thin`/`thickFin`).
 - **Ordered monoids and join-semilattices**: bounded finite-chain and join-semilattice algebraic bundles composing with `Data.Lattice.FixedPoint.Dependent`.
+- **Category of `Thin` morphisms**: equational associativity and `thinFin` functoriality proofs once 2-index GADT `foreach` refinement lands.
 
 ### `dependent-containers` next additions
 
-- **Balanced `Map`/`Set` migration and deletion**: expose `AVL` (and red-black / weight-balanced) deletion and set operations (`union`, `intersection`, `difference`).
-- **Machine-word Patricia tries**: `IntMap`/`IntSet` backed by big-endian Patricia tries over machine words.
+- **Balanced `Map`/`Set` migration and deletion**: expose `AVL` and `RedBlack` deletion and set operations (`union`, `intersection`, `difference`).
 - **Finger-tree concatenation and splitting**: O(log(min(m, n))) `appendSeq` (`><`) and `splitAtSeq` on `Data.Sequence.Dependent`.
 
 ### Future packages
 
-- **Unboxed / primitive arrays (`dependent-array` expansion)**: unboxed `ByteArray#` / `MutableByteArray#` variants, O(1) in-place sorting/partitioning, and slicing (`Slice n a`).
+- **Primitive arrays (`dependent-array` expansion)**: `Prim`-polymorphic unboxed `ByteArray#` arrays (`Double`, `Word`, `Int64`), O(1) in-place sorting/partitioning, and verified slicing (`Slice n a`).
 - **Longer-term libraries**: `dependent-transformers`, `dependent-mtl`, and `dependent-stm`.
 
 ## License
