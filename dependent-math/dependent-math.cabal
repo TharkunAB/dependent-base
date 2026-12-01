@@ -1,0 +1,49 @@
+cabal-version: 3.0
+name: dependent-math
+version: 0.1.0.0
+synopsis: Equivalences, relations, algebra, and category theory for Dependent Haskell
+description:
+  Certified isomorphisms and embeddings, binary relation and total-order
+  bundles, algebraic structures and homomorphisms, and setoid-enriched
+  categorical foundations built on @dependent-base@.
+
+homepage: https://github.com/TharkunAB/dependent-base
+bug-reports: https://github.com/TharkunAB/dependent-base/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Math, Dependent Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Data.Algebra.Dependent
+    Data.Category.Dependent
+    Data.Iso.Dependent
+    Data.Relation.Dependent
+
+  other-modules:
+    Data.Algebra.Dependent.Internal
+    Data.Category.Dependent.Internal
+    Data.Iso.Dependent.Internal
+    Data.Relation.Dependent.Internal
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+
+test-suite dependent-math-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math,
