@@ -305,6 +305,24 @@ $wmulIntMatrix = \ @m @k @n ww ww1 ww2 ww3 ww4 ->
   zero runtime bounds checks and zero `Int` boxing, and returns the result via
   zero-copy `unsafeFreezeByteArray#`.
 
+### Domain-indexed bitsets (`Data.BitSet.Dependent`) and circular ring buffers (`Data.RingBuffer.Dependent`)
+
+`Data.BitSet.Dependent` packs `n` bits into `ceil(n / 64)` machine words inside
+a flat `ByteArray#`, enforcing zero trailing bits above `n - 1` so word-wide
+operations need no masking. Measured `-O2 -ddump-simpl` Core:
+
+- `$wpopCountBitSet` erases `@n`, constant-folds `wordBits# ()` to literal
+  `64#`, and calls `popCountWordsLoop#` — a tight unboxed `Int#` loop summing
+  `word2Int# (popCnt# (indexWordArray# ba# w#))` with zero heap allocation.
+- `unionBitSet`, `interBitSet`, `diffBitSet`, and `xorBitSet` run unboxed
+  `Word#` loops (`or#`, `and#`, `xor#`, `not#`) directly over `indexWordArray#`
+  and `writeWordArray#`, finishing with zero-copy `unsafeFreezeByteArray#`.
+- `Data.RingBuffer.Dependent` enforces positive capacity (`LTNat Zero cap`) at
+  allocation, keeps `(cap#, head#, len#)` as unboxed `Int#` fields alongside a
+  single fixed-size `MutableArray#`, uses branch-only wraparound (`nextIdx#`,
+  `prevIdx#`, `addMod#` — zero integer division), and clears vacated slots on
+  every pop or `clearRing` to prevent space leaks.
+
 ## 4. Effect stacks (`dependent-transformers`, `dependent-mtl`) and STM invariants (`dependent-stm`)
 
 ### Accumulating `WriterT` and FunExt-free capability lifting
