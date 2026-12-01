@@ -6,6 +6,7 @@
 
 module Main (main) where
 
+import Control.Exception (ErrorCall, evaluate, try)
 import Data.Bool.Dependent (Bool (..), not (..), (&&))
 import Data.Decision (Dec (..), DecEq (..))
 import Data.Fin.Dependent (Fin (..))
@@ -37,6 +38,7 @@ import Data.Set.Dependent qualified as S
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Tree.AVL.Dependent qualified as AVL
 import Data.Tree.BST.Dependent (
+    Ext (..),
     PlainBST (..),
     insertPlain (..),
     lookupPlain (..),
@@ -44,6 +46,7 @@ import Data.Tree.BST.Dependent (
     lookupPlainInsertOther,
     lookupPlainInsertSame,
  )
+import Data.Tree.BST.Dependent qualified as BST
 import Data.Tree.Dependent (
     AllTree,
     AnyTree,
@@ -62,11 +65,18 @@ import Data.Tree.RedBlack.Dependent qualified as RB
 import Data.Trie.Dependent qualified as Trie
 import Data.Type.Equality.Dependent ((:~:) (Refl))
 import Data.Vec.Dependent (lookupVec)
-import Prelude (IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
+import Prelude (Either (..), IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
 assertBool _ True = pure ()
 assertBool label False = error ("Assertion failed: " <> label)
+
+assertThrowsStrict :: String -> a -> IO ()
+assertThrowsStrict label thunk = do
+    res <- try @ErrorCall (evaluate thunk)
+    case res of
+        Left _ -> pure ()
+        Right _ -> error ("Expected strict constructor bang to fire: " <> label)
 
 type SampleNats = (3 :: Nat) : (1 :: Nat) : (2 :: Nat) : (1 :: Nat) : '[]
 
@@ -558,5 +568,28 @@ main = do
          , Trie.lookupTrieMap compareNat not ((1 :: Nat) : 2 : []) tr0
          ) of
         (Refl, Refl, Refl, Refl) -> pure ()
+
+    -- Verify runtime spine strictness (!) on retained-constructor tree and heap nodes
+    assertThrowsStrict
+        "BST.Node left subtree"
+        (BST.Node (1 :: Nat) True (error "strict-bst-left") BST.Leaf :: BST.BST compareNat NegInf PosInf Bool)
+    assertThrowsStrict
+        "BST.Node right subtree"
+        (BST.Node (1 :: Nat) True BST.Leaf (error "strict-bst-right") :: BST.BST compareNat NegInf PosInf Bool)
+    assertThrowsStrict
+        "AVL.ANode balance witness"
+        (AVL.ANode (1 :: Nat) (error "strict-avl-bal") True AVL.ALeaf AVL.ALeaf :: AVL.AVL compareNat NegInf PosInf (1 :: Nat) Bool)
+    assertThrowsStrict
+        "AVL.ANode left subtree"
+        (AVL.ANode (1 :: Nat) AVL.BalE True (error "strict-avl-left") AVL.ALeaf :: AVL.AVL compareNat NegInf PosInf (1 :: Nat) Bool)
+    assertThrowsStrict
+        "RB.RNode left subtree"
+        (RB.RNode (1 :: Nat) True (error "strict-rb-r-left") RB.RBLeaf :: RB.RB compareNat NegInf PosInf RB.R Zero Bool)
+    assertThrowsStrict
+        "RB.BNode right subtree"
+        (RB.BNode (1 :: Nat) True RB.RBLeaf (error "strict-rb-b-right") :: RB.RB compareNat NegInf PosInf RB.B (1 :: Nat) Bool)
+    assertThrowsStrict
+        "Heap.HNode left child"
+        (Heap.HNode (1 :: Nat) (Seq.SSucc Seq.SZero) (error "strict-heap-left") Heap.HEmpty :: Heap.LeftistHeap compareNat NegInf (1 :: Nat))
 
     putStrLn "dependent-containers-laws: ok"
