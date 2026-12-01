@@ -1,0 +1,50 @@
+cabal-version: 3.0
+name: dependent-stm
+version: 0.1.0.0
+synopsis: Invariant-preserving Software Transactional Memory primitives for Dependent Haskell
+description:
+  Zero-extra-dependency Software Transactional Memory (STM) primitives built
+  directly on @base@ ('GHC.Conc.Sync') for Dependent Haskell: invariant-carrying
+  transactional variables ('InvTVar'), transactional synchronizing cells
+  ('DTMVar'), and capacity-indexed bounded FIFO queues ('DTBQueue') enforcing
+  positive capacity and @0 <= size <= capacity@ statically inside every STM
+  transaction.
+
+homepage: https://github.com/TharkunAB/dependent-base
+bug-reports: https://github.com/TharkunAB/dependent-base/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Concurrency, Dependent Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Control.Concurrent.STM.Dependent
+    Control.Concurrent.STM.Invariant.Dependent
+    Control.Concurrent.STM.TBQueue.Dependent
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+
+test-suite dependent-stm-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options:
+    -Wall
+    -threaded
+
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+    dependent-stm,

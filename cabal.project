@@ -5,3 +5,4 @@ packages:
   dependent-array
   dependent-transformers
   dependent-mtl
+  dependent-stm
