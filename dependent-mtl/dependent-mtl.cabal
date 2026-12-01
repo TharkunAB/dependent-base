@@ -1,0 +1,49 @@
+cabal-version: 3.0
+name: dependent-mtl
+version: 0.1.0.0
+synopsis: Lawful mtl-style capability classes with verified effect laws for Dependent Haskell
+description:
+  Lawful mtl-style capability classes ('LawfulMonadReader', 'LawfulMonadState',
+  'LawfulMonadError', 'LawfulMonadWriter') built on 'dependent-transformers'.
+  Every capability class carries verified algebraic effect laws that lift
+  automatically through arbitrary stacks of 'IdentityT', 'ReaderT', 'StateT',
+  'ExceptT', and 'WriterT' without function extensionality.
+
+homepage: https://github.com/TharkunAB/dependent-base
+bug-reports: https://github.com/TharkunAB/dependent-base/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Control, Dependent Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Control.Monad.Error.Class.Dependent
+    Control.Monad.Reader.Class.Dependent
+    Control.Monad.State.Class.Dependent
+    Control.Monad.Writer.Class.Dependent
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+    dependent-transformers >=0.1 && <0.2,
+
+test-suite dependent-mtl-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+    dependent-mtl,
+    dependent-transformers >=0.1 && <0.2,

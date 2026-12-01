@@ -15,6 +15,7 @@ module Control.Monad.Trans.Writer.Dependent (
     -- * Lawful monoid bridge for writer logs
     MemptyOp,
     MappendOp,
+    IsMempty,
     LawfulMonoid (..),
 
     -- * WriterT type and equivalence
@@ -66,6 +67,7 @@ import Data.List.Dependent ((++) (..))
 import Data.List.Dependent.Properties (appendAssoc, appendNilR)
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Nat.Dependent.Properties (plusAssoc, plusZero)
+import Data.Sigma.Dependent (Sigma (..))
 import Data.Type.Equality.Dependent (U, (:~:) (Refl))
 import Prelude (snd)
 
@@ -90,10 +92,17 @@ type family MemptyOp (w :: Type) :: w
 -- | Type-level monoid binary operation for log type @w@.
 type family MappendOp (w :: Type) (x :: w) (y :: w) :: w
 
+-- | Type-level predicate asserting that a log value equals 'MemptyOp'.
+type IsMempty :: forall (w :: Type) -> w %U -> Type
+type IsMempty w = \e -> e :~: MemptyOp w
+
 -- | Verified monoid class providing runtime log operations and propositional monoid laws.
 class LawfulMonoid (w :: Type) where
     -- | Identity log value.
     wMempty :: w
+
+    -- | Retained witness connecting a runtime identity log value to 'MemptyOp'.
+    wMemptyW :: Sigma w (IsMempty w)
 
     -- | Associative log concatenation.
     wMappend :: w -> w -> w
@@ -116,6 +125,10 @@ type instance MappendOp [a] xs ys = xs ++ ys
 
 instance LawfulMonoid [a] where
     wMempty = []
+    wMemptyW =
+        let nil :: [a]
+            nil = []
+         in Pair nil Refl
     wMappend = (++)
     wIdL _ = Refl
     wIdR = appendNilR
@@ -126,6 +139,7 @@ type instance MappendOp Nat m n = plus m n
 
 instance LawfulMonoid Nat where
     wMempty = Zero
+    wMemptyW = Pair Zero Refl
     wMappend = plus
     wIdL _ = Refl
     wIdR = plusZero
