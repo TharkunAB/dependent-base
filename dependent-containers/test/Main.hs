@@ -493,4 +493,34 @@ main = do
         Nothing -> pure ()
         Just _ -> error "expected topSortGraph Nothing on cyclic graph"
 
+    -- Kosaraju SCCs: cycle {v0, v1} -> cycle {v2, v3} -> sink {v4}
+    let sccInput :: Graph.Graph (5 :: Nat)
+        sccInput =
+            Graph.fromEdgesGraph
+                (5 :: Nat)
+                ((v0, v1) : (v1, v0) : (v1, v2) : (v2, v3) : (v3, v2) : (v3, v4) : [])
+        sccs = Graph.sccGraph (5 :: Nat) sccInput
+    assertBool "graph scc count" (size sccs == 3)
+    assertBool
+        "graph scc component sizes"
+        ( case sccs of
+            (c1 : c2 : c3 : []) -> size c1 == 2 && size c2 == 2 && size c3 == 1
+            _ -> False
+        )
+
+    -- WeightedGraph + constructive Dijkstra shortest verified WeightedPath
+    let wg5 :: Graph.WeightedGraph (5 :: Nat)
+        wg5 =
+            Graph.fromWeightedEdges
+                (5 :: Nat)
+                ((v0, v3, 10) : (v0, v1, 2) : (v1, v2, 3) : (v2, v3, 1) : (v1, v3, 7) : (v3, v4, 2) : [])
+    case Graph.dijkstraGraph (5 :: Nat) wg5 v0 v4 of
+        Just wp -> do
+            assertBool "dijkstra shortest path cost" (Graph.wPathCost wp == 8)
+            assertBool "dijkstra shortest path vertices" (Graph.wPathVertices v0 wp == (v0 : v1 : v2 : v3 : v4 : []))
+        Nothing -> error "expected verified Dijkstra path v0 -> v4"
+    case Graph.dijkstraGraph (5 :: Nat) wg5 v4 v0 of
+        Nothing -> pure ()
+        Just _ -> error "expected no Dijkstra path v4 -> v0"
+
     putStrLn "dependent-containers-laws: ok"

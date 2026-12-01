@@ -6,7 +6,10 @@
 
 {- | Vertex-count-indexed finite directed graphs ('Graph'), verified directed
 path witnesses ('Path'), constructive shortest-path BFS ('findPathGraph'),
-reachability ('reachableGraph'), and Kahn topological sorting ('topSortGraph').
+reachability ('reachableGraph'), Kahn topological sorting ('topSortGraph'),
+Kosaraju strongly connected components ('sccGraph'), and weighted graphs
+with constructive Dijkstra shortest paths ('WeightedGraph', 'WeightedPath',
+'dijkstraGraph').
 -}
 module Data.Graph.Dependent (
     -- * Indexed finite directed graphs
@@ -30,12 +33,25 @@ module Data.Graph.Dependent (
     pathLength,
     pathVertices,
 
-    -- * Graph traversal and topological sort
+    -- * Graph traversal, topological sort, and SCCs
     findPathGraph,
     reachableGraph,
     topSortGraph,
     hasCycleGraph,
     isValidTopOrder,
+    sccGraph,
+
+    -- * Weighted graphs and constructive Dijkstra shortest paths
+    WeightedGraph,
+    WeightedEdge,
+    WeightedPath (..),
+    emptyWeightedGraph,
+    addWeightedEdge,
+    fromWeightedEdges,
+    wPathSnoc,
+    wPathCost,
+    wPathVertices,
+    dijkstraGraph,
 ) where
 
 import Data.Bool.Dependent (Bool (..))
@@ -43,7 +59,7 @@ import Data.Decision (Dec (..), DecEq (..))
 import Data.Fin.Dependent (Fin (..))
 import Data.List.Dependent (size)
 import Data.List.Dependent.All (Any (..), Elem)
-import Data.Nat.Dependent (Nat (..))
+import Data.Nat.Dependent (Nat (..), plus)
 import Data.Type.Equality.Dependent ((:~:) (Refl))
 import Data.Vec.Dependent (
     Vec (..),
@@ -53,7 +69,7 @@ import Data.Vec.Dependent (
     toListVec,
     updateAtVec,
  )
-import Prelude (Maybe (..), const, foldr, id, reverse, (&&), (++), (==))
+import Prelude (Maybe (..), const, foldr, id, reverse, (&&), (++), (<), (==))
 
 {- Note [Adjacency-vector Graph and certified Path witnesses]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -334,3 +350,207 @@ isValidTopOrder n g order =
         case target == y of
             True -> True
             False -> elemFin target ys
+
+{- | Compute the strongly connected components of graph @g@ via Kosaraju's
+two-pass DFS algorithm, returned in topological order of the condensation DAG.
+-}
+sccGraph :: foreach (n :: Nat) -> Graph n -> [[Fin n]]
+sccGraph n g =
+    case finishAll (verticesGraph n) (replicateVec @Bool n False) [] of
+        (_, finishOrder) ->
+            let revG = reverseGraph n g
+             in case collectAll revG finishOrder (replicateVec @Bool n False) [] of
+                    (_, compsRev) -> reverse compsRev
+  where
+    finishAll :: [Fin n] -> Vec Bool n -> [Fin n] -> (Vec Bool n, [Fin n])
+    finishAll [] vis acc = (vis, acc)
+    finishAll (v : vs) vis acc =
+        case lookupVec v vis of
+            True -> finishAll vs vis acc
+            False ->
+                case dfsFinish v (updateAtVec v (const True) vis) acc of
+                    (vis', acc') -> finishAll vs vis' acc'
+
+    dfsFinish :: Fin n -> Vec Bool n -> [Fin n] -> (Vec Bool n, [Fin n])
+    dfsFinish u vis acc =
+        case visitList (lookupVec u g) vis acc of
+            (vis', acc') -> (vis', u : acc')
+
+    visitList :: [Fin n] -> Vec Bool n -> [Fin n] -> (Vec Bool n, [Fin n])
+    visitList [] vis acc = (vis, acc)
+    visitList (w : ws) vis acc =
+        case lookupVec w vis of
+            True -> visitList ws vis acc
+            False ->
+                case dfsFinish w (updateAtVec w (const True) vis) acc of
+                    (vis', acc') -> visitList ws vis' acc'
+
+    collectAll :: Graph n -> [Fin n] -> Vec Bool n -> [[Fin n]] -> (Vec Bool n, [[Fin n]])
+    collectAll _ [] vis comps = (vis, comps)
+    collectAll revG (v : vs) vis comps =
+        case lookupVec v vis of
+            True -> collectAll revG vs vis comps
+            False ->
+                case dfsComp revG v (updateAtVec v (const True) vis) [] of
+                    (vis', comp) -> collectAll revG vs vis' (comp : comps)
+
+    dfsComp :: Graph n -> Fin n -> Vec Bool n -> [Fin n] -> (Vec Bool n, [Fin n])
+    dfsComp revG u vis comp = collectNeighbors revG (lookupVec u revG) vis (u : comp)
+
+    collectNeighbors :: Graph n -> [Fin n] -> Vec Bool n -> [Fin n] -> (Vec Bool n, [Fin n])
+    collectNeighbors _ [] vis comp = (vis, comp)
+    collectNeighbors revG (w : ws) vis comp =
+        case lookupVec w vis of
+            True -> collectNeighbors revG ws vis comp
+            False ->
+                case dfsComp revG w (updateAtVec w (const True) vis) comp of
+                    (vis', comp') -> collectNeighbors revG ws vis' comp'
+
+-- | A weighted directed graph on @n@ vertices with non-negative 'Nat' edge weights.
+type WeightedGraph (n :: Nat) = Vec [(Fin n, Nat)] n
+
+-- | Evidence that @(u, v)@ is a directed edge with weight @w@ in @g@.
+type WeightedEdge (g :: WeightedGraph n) (u :: Fin n) (v :: Fin n) (w :: Nat) =
+    Elem '(v, w) (lookupVec u g)
+
+-- | An empty weighted graph on @n@ vertices with no edges.
+emptyWeightedGraph :: foreach (n :: Nat) -> WeightedGraph n
+emptyWeightedGraph n = replicateVec @[(Fin n, Nat)] n []
+
+-- | Insert a weighted directed edge @(u, v, w)@ into weighted graph @g@.
+addWeightedEdge :: Fin n -> Fin n -> Nat -> WeightedGraph n -> WeightedGraph n
+addWeightedEdge u v w = updateAtVec u ((v, w) :)
+
+-- | Build a weighted graph on @n@ vertices from a list of @(u, v, weight)@ triples.
+fromWeightedEdges :: foreach (n :: Nat) -> [(Fin n, Fin n, Nat)] -> WeightedGraph n
+fromWeightedEdges n = foldr (\(u, v, w) acc -> addWeightedEdge u v w acc) (emptyWeightedGraph n)
+
+-- | A verified weighted directed path from @u@ to @v@ in weighted graph @g@.
+data WeightedPath (g :: WeightedGraph n) (u :: Fin n) (v :: Fin n) where
+    WPathNil :: WeightedPath g u u
+    WPathCons ::
+        forall {n :: Nat} {g :: WeightedGraph n} {u :: Fin n} {v :: Fin n}.
+        foreach (mid :: Fin n) ->
+        foreach (w :: Nat) ->
+        !(WeightedEdge g u mid w) ->
+        !(WeightedPath g mid v) ->
+        WeightedPath g u v
+
+-- | Append one outgoing weighted edge to the end of a verified weighted path.
+wPathSnoc ::
+    forall {n :: Nat} {g :: WeightedGraph n} {u :: Fin n} {v :: Fin n}.
+    foreach (next :: Fin n) ->
+    foreach (w :: Nat) ->
+    WeightedPath g u v ->
+    WeightedEdge g v next w ->
+    WeightedPath g u next
+wPathSnoc next w WPathNil edge = WPathCons next w edge WPathNil
+wPathSnoc next w (WPathCons mid w1 edge1 rest) edge2 =
+    WPathCons mid w1 edge1 (wPathSnoc next w rest edge2)
+
+-- | Sum the edge weights along a verified weighted path.
+wPathCost :: WeightedPath g u v -> Nat
+wPathCost WPathNil = Zero
+wPathCost (WPathCons _ w _ rest) = plus w (wPathCost rest)
+
+-- | List all vertices visited by a verified weighted path, starting from @u@.
+wPathVertices ::
+    forall {n :: Nat} {g :: WeightedGraph n} {v :: Fin n}.
+    foreach (u :: Fin n) ->
+    WeightedPath g u v ->
+    [Fin n]
+wPathVertices u WPathNil = u : []
+wPathVertices u (WPathCons mid _ _ rest) = u : wPathVertices mid rest
+
+-- | Internal Dijkstra frontier entry pairing cost, vertex, and verified path.
+data WReachEntry (n :: Nat) (g :: WeightedGraph n) (src :: Fin n) where
+    MkWReachEntry ::
+        !Nat ->
+        foreach (u :: Fin n) ->
+        !(WeightedPath g src u) ->
+        WReachEntry n g src
+
+-- | Extract the minimum-cost entry from a non-empty Dijkstra frontier.
+extractMinWEntry ::
+    [WReachEntry n g src] ->
+    Maybe (WReachEntry n g src, [WReachEntry n g src])
+extractMinWEntry [] = Nothing
+extractMinWEntry (first : rest) = Just (go first [] rest)
+  where
+    go ::
+        WReachEntry n g src ->
+        [WReachEntry n g src] ->
+        [WReachEntry n g src] ->
+        (WReachEntry n g src, [WReachEntry n g src])
+    go best acc [] = (best, acc)
+    go best@(MkWReachEntry bestCost _ _) acc (cur@(MkWReachEntry curCost _ _) : xs) =
+        case curCost < bestCost of
+            True -> go cur (best : acc) xs
+            False -> go best (cur : acc) xs
+
+-- | Relax outgoing weighted edges of @u@ and attach verified paths to improved neighbors.
+relaxWeightedNeighbors ::
+    forall {n :: Nat} {g :: WeightedGraph n} {src :: Fin n} {u :: Fin n}.
+    Nat ->
+    foreach (xs :: [(Fin n, Nat)]) ->
+    (forall {v :: Fin n} {w :: Nat}. Elem '(v, w) xs -> WeightedEdge g u v w) ->
+    WeightedPath g src u ->
+    Vec Bool n ->
+    Vec (Maybe Nat) n ->
+    [WReachEntry n g src] ->
+    (Vec (Maybe Nat) n, [WReachEntry n g src])
+relaxWeightedNeighbors _ [] _ _ _ dists frontier = (dists, frontier)
+relaxWeightedNeighbors cost ((v, w) : rest) liftElem pathToU settled dists frontier =
+    case lookupVec v settled of
+        True -> relaxWeightedNeighbors cost rest (\e -> liftElem (There e)) pathToU settled dists frontier
+        False ->
+            let candCost = plus cost w
+                improved = case lookupVec v dists of
+                    Nothing -> True
+                    Just oldCost -> candCost < oldCost
+             in case improved of
+                    False ->
+                        relaxWeightedNeighbors cost rest (\e -> liftElem (There e)) pathToU settled dists frontier
+                    True ->
+                        let dists' = updateAtVec v (const (Just candCost)) dists
+                            edge = liftElem (Here Refl)
+                            entry = MkWReachEntry candCost v (wPathSnoc v w pathToU edge)
+                         in relaxWeightedNeighbors cost rest (\e -> liftElem (There e)) pathToU settled dists' (entry : frontier)
+
+-- | Top-level Dijkstra loop over settled mask, distance vector, and frontier entries.
+dijkstraLoop ::
+    forall {n :: Nat} {src :: Fin n}.
+    foreach (g :: WeightedGraph n) ->
+    foreach (dst :: Fin n) ->
+    Vec Bool n ->
+    Vec (Maybe Nat) n ->
+    [WReachEntry n g src] ->
+    Maybe (WeightedPath g src dst)
+dijkstraLoop g dst settled dists frontier =
+    case extractMinWEntry frontier of
+        Nothing -> Nothing
+        Just (MkWReachEntry cost u pathToU, restFrontier) ->
+            case lookupVec u settled of
+                True -> dijkstraLoop g dst settled dists restFrontier
+                False ->
+                    case decEq u dst of
+                        Yes Refl -> Just pathToU
+                        No _ ->
+                            let settled' = updateAtVec u (const True) settled
+                             in case relaxWeightedNeighbors cost (lookupVec u g) id pathToU settled' dists restFrontier of
+                                    (dists', frontier') -> dijkstraLoop g dst settled' dists' frontier'
+
+{- | Constructive Dijkstra shortest-path search on a weighted directed graph
+with non-negative 'Nat' weights, returning a verified minimum-cost
+'WeightedPath' from @src@ to @dst@ if reachable.
+-}
+dijkstraGraph ::
+    foreach (n :: Nat) ->
+    foreach (g :: WeightedGraph n) ->
+    foreach (src :: Fin n) ->
+    foreach (dst :: Fin n) ->
+    Maybe (WeightedPath g src dst)
+dijkstraGraph n g src dst =
+    let settled0 = replicateVec @Bool n False
+        dists0 = updateAtVec src (const (Just Zero)) (replicateVec @(Maybe Nat) n Nothing)
+     in dijkstraLoop g dst settled0 dists0 (MkWReachEntry Zero src WPathNil : [])
