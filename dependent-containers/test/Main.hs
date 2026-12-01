@@ -53,6 +53,7 @@ import Data.Tree.Dependent (
     sizeMapTree,
     sizeTree (..),
  )
+import Data.Tree.RedBlack.Dependent qualified as RB
 import Data.Type.Equality.Dependent ((:~:) (Refl))
 import Prelude (IO, Maybe (..), String, error, id, pure, putStrLn, (<>), (==))
 
@@ -281,5 +282,36 @@ main = do
         (Seq.headSeq (Seq.mapSeq (plus 10) seq10) == 11 && Seq.lastSeq (Seq.mapSeq (plus 10) seq10) == 20)
     case Seq.toVecSeq seq10 of
         _ -> pure ()
+
+    -- Exercise Red-Black balanced map (ascending, descending, and zigzag insertions)
+    let rbAsc =
+            RB.fromListRBMap
+                compareNat
+                natIsTotalOrder
+                ((1, True) : (2, False) : (3, True) : (4, False) : (5, True) : (6, False) : (7, True) : [])
+    assertBool "rbAsc size" (RB.sizeRBMap rbAsc == 7)
+    assertBool "rbAsc lookup 4" (RB.lookupRBMap compareNat 4 rbAsc == Just False)
+    assertBool "rbAsc toAscList" (RB.toAscListRBMap rbAsc == ((1, True) : (2, False) : (3, True) : (4, False) : (5, True) : (6, False) : (7, True) : []))
+    let rbDesc =
+            RB.fromListRBMap
+                compareNat
+                natIsTotalOrder
+                ((7, True) : (6, False) : (5, True) : (4, False) : (3, True) : (2, False) : (1, True) : [])
+    assertBool "rbDesc size" (RB.sizeRBMap rbDesc == 7)
+    assertBool "rbDesc toAscList" (RB.toAscListRBMap rbDesc == RB.toAscListRBMap rbAsc)
+    let rbZig =
+            RB.fromListRBMap
+                compareNat
+                natIsTotalOrder
+                ((10, False) : (2, True) : (8, False) : (4, True) : (6, False) : (5, True) : (10, True) : [])
+    assertBool "rbZig size" (RB.sizeRBMap rbZig == 6)
+    assertBool "rbZig lookup 10 updated" (RB.lookupRBMap compareNat 10 rbZig == Just True)
+    assertBool "rbZig lookup 5" (RB.lookupRBMap compareNat 5 rbZig == Just True)
+    assertBool "rbZig lookup 9 absent" (RB.lookupRBMap compareNat 9 rbZig == Nothing)
+    assertBool "rbZig member 6" (RB.memberRBMap compareNat 6 rbZig)
+    assertBool "rbZig toAscList" (RB.toAscListRBMap rbZig == ((2, True) : (4, True) : (5, True) : (6, False) : (8, False) : (10, True) : []))
+    let rbMapped = RB.mapRBMap not rbZig
+    assertBool "rbMapped lookup 5" (RB.lookupRBMap compareNat 5 rbMapped == Just False)
+    assertBool "rbMapped blackHeight preserved" (RB.blackHeightRBMap rbMapped == RB.blackHeightRBMap rbZig)
 
     putStrLn "dependent-containers-laws: ok"

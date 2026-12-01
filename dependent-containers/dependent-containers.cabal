@@ -28,6 +28,7 @@ library
     Data.Tree.AVL.Dependent
     Data.Tree.BST.Dependent
     Data.Tree.Dependent
+    Data.Tree.RedBlack.Dependent
 
   other-modules:
     Data.List.Sorted.Dependent.Internal
