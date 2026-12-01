@@ -1,0 +1,182 @@
+{-# LANGUAGE DataKinds #-}
+{-# LANGUAGE DependentTypes #-}
+{-# LANGUAGE EmptyCase #-}
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE ListTuplePuns #-}
+
+module Main (main) where
+
+import Data.Bool.Dependent (Bool (..))
+import Data.Decision (Dec (..), DecEq (..))
+import Data.Function.Dependent ((.))
+import Data.List.Dependent (size)
+import Data.List.Sorted.Dependent (
+    Perm,
+    Sorted,
+    decSorted,
+    insertSort (..),
+    insertSortPerm,
+    insertSortSorted,
+    insertSortedList,
+    permRefl,
+    permSym,
+ )
+import Data.Map.Dependent qualified as M
+import Data.Nat.Dependent (Nat (..), compareNat (..), plus (..))
+import Data.Relation.Dependent (natIsTotalOrder)
+import Data.Set.Dependent qualified as S
+import Data.Sigma.Dependent (Sigma (Pair))
+import Data.Tree.BST.Dependent (
+    PlainBST (..),
+    insertPlain (..),
+    lookupPlain (..),
+    lookupPlainEmpty,
+    lookupPlainInsertOther,
+    lookupPlainInsertSame,
+ )
+import Data.Tree.Dependent (
+    AllTree,
+    AnyTree,
+    Tree (..),
+    decAllTree,
+    decAnyTree,
+    flattenTree,
+    mapTree,
+    mapTreeCompose,
+    mapTreeId,
+    sizeFlattenTree,
+    sizeMapTree,
+    sizeTree (..),
+ )
+import Data.Type.Equality.Dependent ((:~:) (Refl))
+import Prelude (IO, Maybe (..), String, error, id, pure, putStrLn, (<>), (==))
+
+assertBool :: String -> Bool -> IO ()
+assertBool _ True = pure ()
+assertBool label False = error ("Assertion failed: " <> label)
+
+type SampleNats = (3 :: Nat) : (1 :: Nat) : (2 :: Nat) : (1 :: Nat) : '[]
+
+-- | Certified sortedness and permutation witnesses for insertion sort on Nat.
+sortedExample :: Sorted compareNat (insertSort compareNat SampleNats)
+sortedExample = insertSortSorted compareNat natIsTotalOrder (3 : 1 : 2 : 1 : [])
+
+permExample :: Perm SampleNats (insertSort compareNat SampleNats)
+permExample = insertSortPerm compareNat (3 : 1 : 2 : 1 : [])
+
+permSymExample :: Perm (insertSort compareNat SampleNats) SampleNats
+permSymExample = permSym permExample
+
+permReflExample :: Perm ((1 :: Nat) : (2 :: Nat) : '[]) ((1 :: Nat) : (2 :: Nat) : '[])
+permReflExample = permRefl (1 : 2 : [])
+
+-- | Functional lookup specification laws on PlainBST.
+plainEmptyLaw :: lookupPlain compareNat (2 :: Nat) (PLeaf :: PlainBST Nat Bool) :~: Nothing
+plainEmptyLaw = lookupPlainEmpty compareNat 2
+
+plainSameLaw ::
+    lookupPlain compareNat (2 :: Nat) (insertPlain compareNat 2 True (insertPlain compareNat 1 False PLeaf))
+        :~: Just True
+plainSameLaw =
+    lookupPlainInsertSame compareNat natIsTotalOrder 2 True (insertPlain compareNat 1 False PLeaf)
+
+plainOtherLaw ::
+    lookupPlain compareNat (1 :: Nat) (insertPlain compareNat 3 True (insertPlain compareNat 1 False PLeaf))
+        :~: lookupPlain compareNat 1 (insertPlain compareNat 1 False PLeaf)
+plainOtherLaw =
+    lookupPlainInsertOther
+        compareNat
+        natIsTotalOrder
+        1
+        3
+        (\case {})
+        True
+        (insertPlain compareNat 1 False PLeaf)
+
+-- | Sample rose tree for runtime and type-level checks.
+sampleTree :: Tree Nat
+sampleTree = Node 1 (Node 2 [] : Node 3 (Node 4 [] : []) : [])
+
+treeSizeLaw ::
+    sizeTree ('Node (1 :: Nat) ('Node (2 :: Nat) '[] : 'Node (3 :: Nat) ('Node (4 :: Nat) '[] : '[]) : '[]))
+        :~: 4
+treeSizeLaw = Refl
+
+treeFlattenLaw ::
+    foreach (t :: Tree Nat) ->
+    size (flattenTree t) :~: sizeTree t
+treeFlattenLaw = sizeFlattenTree
+
+treeMapIdLaw :: foreach (t :: Tree Nat) -> mapTree id t :~: t
+treeMapIdLaw = mapTreeId
+
+treeMapComposeLaw ::
+    foreach (t :: Tree Nat) ->
+    mapTree (plus 1 . plus 2) t :~: mapTree (plus 1) (mapTree (plus 2) t)
+treeMapComposeLaw = mapTreeCompose (plus 1) (plus 2)
+
+treeSizeMapLaw ::
+    foreach (t :: Tree Nat) ->
+    sizeTree (mapTree (plus 1) t) :~: sizeTree t
+treeSizeMapLaw = sizeMapTree (plus 1)
+
+-- | Predicate check: all nodes equal to 1 vs some node equal to 4.
+allOneDec :: foreach (t :: Tree Nat) -> Dec (AllTree ((:~:) (1 :: Nat)) t)
+allOneDec = decAllTree (decEq (1 :: Nat))
+
+anyFourDec :: foreach (t :: Tree Nat) -> Dec (AnyTree ((:~:) (4 :: Nat)) t)
+anyFourDec = decAnyTree (decEq (4 :: Nat))
+
+main :: IO ()
+main = do
+    -- Exercise sorted list witnesses and decision procedure
+    case (sortedExample, permExample, permSymExample, permReflExample) of
+        (_, _, _, _) -> pure ()
+    assertBool "insertSort result" (insertSort compareNat (3 : 1 : 2 : 1 : []) == (1 : 1 : 2 : 3 : []))
+    case decSorted compareNat (1 : 2 : 2 : 5 : []) of
+        Yes _ -> pure ()
+        No _ -> error "expected sorted"
+    case decSorted compareNat (3 : 1 : []) of
+        No _ -> pure ()
+        Yes _ -> error "expected unsorted"
+    let sl0 = Pair (insertSort compareNat ((1 :: Nat) : (3 :: Nat) : [])) (insertSortSorted compareNat natIsTotalOrder ((1 :: Nat) : (3 :: Nat) : []))
+    case insertSortedList compareNat natIsTotalOrder 2 sl0 of
+        Pair xs _ -> assertBool "insertSortedList" (xs == (1 : 2 : 3 : []))
+
+    -- Exercise PlainBST laws
+    case (plainEmptyLaw, plainSameLaw, plainOtherLaw) of
+        (Refl, Refl, Refl) -> pure ()
+
+    -- Exercise Map
+    let m0 = M.fromList compareNat natIsTotalOrder ((3, False) : (1, True) : (2, False) : (3, True) : [])
+    assertBool "map not null" (case M.null m0 of False -> True; True -> False)
+    assertBool "map size" (M.size m0 == 3)
+    assertBool "map lookup 1" (M.lookup compareNat 1 m0 == Just True)
+    assertBool "map lookup 2" (M.lookup compareNat 2 m0 == Just False)
+    assertBool "map lookup 3 updated" (M.lookup compareNat 3 m0 == Just True)
+    assertBool "map lookup 4 absent" (M.lookup compareNat 4 m0 == Nothing)
+    assertBool "map member 2" (M.member compareNat 2 m0)
+    assertBool "map toAscList" (M.toAscList m0 == ((1, True) : (2, False) : (3, True) : []))
+    let m1 = M.mapValues (\b -> case b of True -> (1 :: Nat); False -> 0) m0
+    assertBool "mapValues lookup 1" (M.lookup compareNat 1 m1 == Just 1)
+    assertBool "mapValues lookup 2" (M.lookup compareNat 2 m1 == Just 0)
+
+    -- Exercise Set
+    let s0 = S.fromList compareNat natIsTotalOrder (4 : 1 : 3 : 1 : 2 : [])
+    assertBool "set size" (S.size s0 == 4)
+    assertBool "set member 3" (S.member compareNat 3 s0)
+    assertBool "set member 5 absent" (case S.member compareNat 5 s0 of False -> True; True -> False)
+    assertBool "set toAscList" (S.toAscList s0 == (1 : 2 : 3 : 4 : []))
+
+    -- Exercise Tree laws and predicates
+    case (treeSizeLaw, treeFlattenLaw sampleTree, treeMapIdLaw sampleTree, treeMapComposeLaw sampleTree, treeSizeMapLaw sampleTree) of
+        (Refl, Refl, Refl, Refl, Refl) -> pure ()
+    assertBool "flattenTree" (flattenTree sampleTree == (1 : 2 : 3 : 4 : []))
+    case allOneDec sampleTree of
+        No _ -> pure ()
+        Yes _ -> error "expected not all 1"
+    case anyFourDec sampleTree of
+        Yes _ -> pure ()
+        No _ -> error "expected any 4"
+
+    putStrLn "dependent-containers-laws: ok"

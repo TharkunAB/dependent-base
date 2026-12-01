@@ -1,0 +1,52 @@
+cabal-version: 3.0
+name: dependent-containers
+version: 0.1.0.0
+synopsis: Verified sorted lists, search trees, maps, sets, and rose trees for Dependent Haskell
+description:
+  Intrinsically verified containers built on @dependent-base@ and
+  @dependent-math@: comparator-polymorphic sorted lists with permutation proofs,
+  bound-indexed binary search trees with lookup specifications, verified maps
+  and sets, and certified rose trees.
+
+homepage: https://github.com/TharkunAB/dependent-base
+bug-reports: https://github.com/TharkunAB/dependent-base/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Data Structures, Dependent Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Data.List.Sorted.Dependent
+    Data.Map.Dependent
+    Data.Set.Dependent
+    Data.Tree.BST.Dependent
+    Data.Tree.Dependent
+
+  other-modules:
+    Data.List.Sorted.Dependent.Internal
+    Data.Tree.BST.Dependent.Internal
+    Data.Tree.Dependent.Internal
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+
+test-suite dependent-containers-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-containers,
+    dependent-math >=0.1 && <0.2,
