@@ -22,6 +22,7 @@ library
     Data.Algebra.Dependent
     Data.Category.Dependent
     Data.Iso.Dependent
+    Data.Lattice.FixedPoint.Dependent
     Data.Nat.Order.Dependent
     Data.Relation.Dependent
 
@@ -29,6 +30,7 @@ library
     Data.Algebra.Dependent.Internal
     Data.Category.Dependent.Internal
     Data.Iso.Dependent.Internal
+    Data.Lattice.FixedPoint.Dependent.Internal
     Data.Relation.Dependent.Internal
 
   hs-source-dirs: src
@@ -41,6 +43,9 @@ library
 test-suite dependent-math-laws
   type: exitcode-stdio-1.0
   main-is: Main.hs
+  other-modules:
+    LatticeFixtures
+
   hs-source-dirs: test
   default-language: GHC2024
   ghc-options: -Wall

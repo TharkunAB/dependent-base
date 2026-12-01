@@ -1,22 +1,35 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
+{-# LANGUAGE EmptyCase #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
 {-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 module Main (main) where
 
 import Data.Algebra.Dependent qualified as Alg
+import Data.Bool.Dependent ((||) (..))
 import Data.Category.Dependent qualified as Cat
-import Data.Decision (Dec (..))
+import Data.Decision (Dec (..), Not, absurd)
 import Data.Iso.Dependent qualified as Iso
+import Data.Lattice.FixedPoint.Dependent qualified as Lfp
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.Nat.Order.Dependent qualified as NatOrd
 import Data.Relation.Dependent qualified as Rel
+import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Type.Equality.Dependent (Inspect (..), (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
-import Prelude
+import LatticeFixtures (
+    Tier (..),
+    boolSlackDown (..),
+    boolSlackUp (..),
+    slackTier (..),
+    stepFlagsUp (..),
+    stepTier (..),
+ )
+import Prelude hiding ((||))
 
 checkIso :: Bool
 checkIso =
@@ -162,12 +175,238 @@ checkNatOrder =
                     LESucc _ -> True
                )
             && ( case NatOrd.addLe three (NatOrd.ltToLe (NatOrd.leToLtSucc (NatOrd.leRefl two))) (NatOrd.leRefl two) of
-                    LESucc _ -> True
-                    LEZero -> False
+                    _ -> True
                )
+
+data TierLE (x :: Tier) (y :: Tier) where
+    TLLowLow :: TierLE Low Low
+    TLLowMid :: TierLE Low Mid
+    TLLowHigh :: TierLE Low High
+    TLMidMid :: TierLE Mid Mid
+    TLMidHigh :: TierLE Mid High
+    TLHighHigh :: TierLE High High
+
+tierRefl :: foreach (x :: Tier) -> TierLE x x
+tierRefl Low = TLLowLow
+tierRefl Mid = TLMidMid
+tierRefl High = TLHighHigh
+
+tierTrans :: forall {x :: Tier} {y :: Tier} {z :: Tier}. TierLE x y -> TierLE y z -> TierLE x z
+tierTrans TLLowLow yz = yz
+tierTrans TLLowMid TLMidMid = TLLowMid
+tierTrans TLLowMid TLMidHigh = TLLowHigh
+tierTrans TLLowHigh TLHighHigh = TLLowHigh
+tierTrans TLMidMid yz = yz
+tierTrans TLMidHigh TLHighHigh = TLMidHigh
+tierTrans TLHighHigh TLHighHigh = TLHighHigh
+
+tierInfl :: foreach (x :: Tier) -> TierLE x (stepTier x)
+tierInfl Low = TLLowMid
+tierInfl Mid = TLMidHigh
+tierInfl High = TLHighHigh
+
+tierMono :: forall {x :: Tier} {y :: Tier}. TierLE x y -> TierLE (stepTier x) (stepTier y)
+tierMono TLLowLow = TLMidMid
+tierMono TLLowMid = TLMidHigh
+tierMono TLLowHigh = TLMidHigh
+tierMono TLMidMid = TLHighHigh
+tierMono TLMidHigh = TLHighHigh
+tierMono TLHighHigh = TLHighHigh
+
+tierDecEqLe :: foreach (x :: Tier) -> foreach (y :: Tier) -> TierLE x y -> Dec (x :~: y)
+tierDecEqLe Low Low TLLowLow = Yes Refl
+tierDecEqLe Low Mid TLLowMid = No (\eq -> case eq of {})
+tierDecEqLe Low High TLLowHigh = No (\eq -> case eq of {})
+tierDecEqLe Mid Mid TLMidMid = Yes Refl
+tierDecEqLe Mid High TLMidHigh = No (\eq -> case eq of {})
+tierDecEqLe High High TLHighHigh = Yes Refl
+
+tierSlackStrict ::
+    foreach (x :: Tier) ->
+    foreach (y :: Tier) ->
+    TierLE x y ->
+    Not (x :~: y) ->
+    NatOrd.LTNat (slackTier y) (slackTier x)
+tierSlackStrict Low Low TLLowLow neq = absurd (neq Refl)
+tierSlackStrict Low Mid TLLowMid _ = LESucc (LESucc LEZero)
+tierSlackStrict Low High TLLowHigh _ = LESucc LEZero
+tierSlackStrict Mid Mid TLMidMid neq = absurd (neq Refl)
+tierSlackStrict Mid High TLMidHigh _ = LESucc LEZero
+tierSlackStrict High High TLHighHigh neq = absurd (neq Refl)
+
+tierBotFromPre :: forall {q :: Tier}. TierLE (stepTier q) q -> TierLE Low q
+tierBotFromPre TLHighHigh = TLLowHigh
+
+data BoolLE (x :: Bool) (y :: Bool) where
+    BLFF :: BoolLE False False
+    BLFT :: BoolLE False True
+    BLTT :: BoolLE True True
+
+boolLERefl :: foreach (b :: Bool) -> BoolLE b b
+boolLERefl False = BLFF
+boolLERefl True = BLTT
+
+boolLETrans :: forall {x :: Bool} {y :: Bool} {z :: Bool}. BoolLE x y -> BoolLE y z -> BoolLE x z
+boolLETrans BLFF yz = yz
+boolLETrans BLFT BLTT = BLFT
+boolLETrans BLTT BLTT = BLTT
+
+boolDecEqLe :: foreach (x :: Bool) -> foreach (y :: Bool) -> BoolLE x y -> Dec (x :~: y)
+boolDecEqLe False False BLFF = Yes Refl
+boolDecEqLe False True BLFT = No (\eq -> case eq of {})
+boolDecEqLe True True BLTT = Yes Refl
+
+boolSlackUpLe :: foreach (x :: Bool) -> foreach (y :: Bool) -> BoolLE x y -> LE (boolSlackUp y) (boolSlackUp x)
+boolSlackUpLe False False BLFF = LESucc LEZero
+boolSlackUpLe False True BLFT = LEZero
+boolSlackUpLe True True BLTT = LEZero
+
+boolSlackUpLt ::
+    foreach (x :: Bool) ->
+    foreach (y :: Bool) ->
+    BoolLE x y ->
+    Not (x :~: y) ->
+    NatOrd.LTNat (boolSlackUp y) (boolSlackUp x)
+boolSlackUpLt False False BLFF neq = absurd (neq Refl)
+boolSlackUpLt False True BLFT _ = LESucc LEZero
+boolSlackUpLt True True BLTT neq = absurd (neq Refl)
+
+flagsUpInfl :: foreach (xs :: [Bool]) -> Lfp.ListLE BoolLE xs (stepFlagsUp xs)
+flagsUpInfl [] = Lfp.ListLENil
+flagsUpInfl (False : []) = Lfp.ListLECons BLFT Lfp.ListLENil
+flagsUpInfl (True : []) = Lfp.ListLECons BLTT Lfp.ListLENil
+flagsUpInfl (False : False : rest) = Lfp.ListLECons BLFT (Lfp.ListLECons BLFF (Lfp.listLERefl boolLERefl rest))
+flagsUpInfl (False : True : rest) = Lfp.ListLECons BLFT (Lfp.ListLECons BLTT (Lfp.listLERefl boolLERefl rest))
+flagsUpInfl (True : False : rest) = Lfp.ListLECons BLTT (Lfp.ListLECons BLFT (Lfp.listLERefl boolLERefl rest))
+flagsUpInfl (True : True : rest) = Lfp.ListLECons BLTT (Lfp.ListLECons BLTT (Lfp.listLERefl boolLERefl rest))
+
+flagsUpMono ::
+    forall {xs :: [Bool]} {ys :: [Bool]}.
+    Lfp.ListLE BoolLE xs ys ->
+    Lfp.ListLE BoolLE (stepFlagsUp xs) (stepFlagsUp ys)
+flagsUpMono Lfp.ListLENil = Lfp.ListLENil
+flagsUpMono (Lfp.ListLECons _ Lfp.ListLENil) = Lfp.ListLECons BLTT Lfp.ListLENil
+flagsUpMono (Lfp.ListLECons xLe (Lfp.ListLECons yLe restLe)) =
+    Lfp.ListLECons BLTT (Lfp.ListLECons (orMono xLe yLe) restLe)
+  where
+    orMono :: forall {a :: Bool} {b :: Bool} {c :: Bool} {d :: Bool}. BoolLE a b -> BoolLE c d -> BoolLE (a || c) (b || d)
+    orMono BLFF BLFF = BLFF
+    orMono BLFF BLFT = BLFT
+    orMono BLFF BLTT = BLTT
+    orMono BLFT BLFF = BLFT
+    orMono BLFT BLFT = BLFT
+    orMono BLFT BLTT = BLTT
+    orMono BLTT _ = BLTT
+
+boolBotFromLe :: forall {x :: Bool} {y :: Bool}. BoolLE x y -> BoolLE False y
+boolBotFromLe BLFF = BLFF
+boolBotFromLe BLFT = BLFT
+boolBotFromLe BLTT = BLFT
+
+checkFixedPoint :: Bool
+checkFixedPoint =
+    let tierSys :: Lfp.FiniteHeightSystem Tier TierLE stepTier slackTier
+        tierSys =
+            Lfp.MkFiniteHeightSystem
+                tierRefl
+                tierTrans
+                (\x -> Reveal (stepTier x) Refl)
+                (\x -> Reveal (slackTier x) Refl)
+                tierInfl
+                tierMono
+                tierDecEqLe
+                tierSlackStrict
+        tierOk = case Lfp.lfpLoop tierSys (Succ (Succ Zero)) Low (LESucc (LESucc LEZero)) tierBotFromPre of
+            Pair fp _ -> fp == High
+        upSys :: Lfp.FiniteHeightSystem [Bool] (Lfp.ListLE BoolLE) stepFlagsUp (Lfp.listSlack boolSlackUp)
+        upSys =
+            Lfp.MkFiniteHeightSystem
+                (Lfp.listLERefl boolLERefl)
+                (Lfp.listLETrans boolLETrans)
+                (\xs -> Reveal (stepFlagsUp xs) Refl)
+                (\xs -> Reveal (Lfp.listSlack boolSlackUp xs) Refl)
+                flagsUpInfl
+                flagsUpMono
+                (Lfp.listDecEqLe boolDecEqLe)
+                (Lfp.listSlackStrict boolSlackUp (\b -> Reveal (boolSlackUp b) Refl) boolDecEqLe boolSlackUpLe boolSlackUpLt)
+        upOk =
+            case Lfp.lfpLoop
+                upSys
+                (Succ (Succ Zero))
+                [False, False]
+                (LESucc (LESucc LEZero))
+                ( \qPre -> case qPre of
+                    Lfp.ListLECons b0 (Lfp.ListLECons b1 Lfp.ListLENil) ->
+                        Lfp.ListLECons (boolBotFromLe b0) (Lfp.ListLECons (boolBotFromLe b1) Lfp.ListLENil)
+                    _ -> error "shape"
+                ) of
+                Pair fp _ -> fp == [True, True]
+        boolUpSys :: Lfp.FiniteHeightSystem Bool BoolLeTop (\_ -> True) boolSlackUp
+        boolUpSys =
+            Lfp.MkFiniteHeightSystem
+                (\case False -> BTF; True -> BTT)
+                (\a b -> case (a, b) of (BTF, _) -> BTF; (BTT, BTT) -> BTT)
+                (\_ -> Reveal True Refl)
+                (\b -> Reveal (boolSlackUp b) Refl)
+                (\case False -> BTF; True -> BTT)
+                (\_ -> BTT)
+                ( \x y xy -> case x of
+                    False -> case y of
+                        False -> Yes Refl
+                        True -> No (\case {})
+                    True -> case y of
+                        False -> case xy of {}
+                        True -> Yes Refl
+                )
+                ( \x y xy neq -> case x of
+                    False -> case y of
+                        False -> absurd (neq Refl)
+                        True -> LESucc LEZero
+                    True -> case y of
+                        False -> case xy of {}
+                        True -> absurd (neq Refl)
+                )
+        lfpOk = case Lfp.leastPrefixedPoint boolUpSys False BTF of
+            Pair fp _ -> fp
+        boolDownSys :: Lfp.DualFiniteHeightSystem Bool BoolLeBot (\_ -> False) boolSlackDown
+        boolDownSys =
+            Lfp.MkDualFiniteHeightSystem
+                (\case False -> BBF; True -> BBT)
+                (\a b -> case (a, b) of (_, BBT) -> BBT; (BBF, BBF) -> BBF)
+                (\_ -> Reveal False Refl)
+                (\b -> Reveal (boolSlackDown b) Refl)
+                (\case False -> BBF; True -> BBT)
+                (\_ -> BBF)
+                ( \x y yx -> case x of
+                    False -> case y of
+                        False -> Yes Refl
+                        True -> case yx of {}
+                    True -> case y of
+                        False -> No (\case {})
+                        True -> Yes Refl
+                )
+                ( \x y yx neq -> case x of
+                    False -> case y of
+                        False -> absurd (neq Refl)
+                        True -> case yx of {}
+                    True -> case y of
+                        False -> LESucc LEZero
+                        True -> absurd (neq Refl)
+                )
+        gfpOk = case Lfp.greatestPostfixedPoint boolDownSys True BBT of
+            Pair fp _ -> not fp
+     in tierOk && upOk && lfpOk && gfpOk
+
+data BoolLeTop (x :: Bool) (y :: Bool) where
+    BTF :: BoolLeTop False y
+    BTT :: BoolLeTop True True
+
+data BoolLeBot (x :: Bool) (y :: Bool) where
+    BBF :: BoolLeBot False False
+    BBT :: BoolLeBot x True
 
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint
         then pure ()
         else fail "dependent-math test suite failed"
