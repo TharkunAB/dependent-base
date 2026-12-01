@@ -8,12 +8,12 @@
 {- | Intrinsically bound-indexed and height-balanced AVL trees ('AVL') and
 height-erased balanced maps ('AVLMap'). Every 'AVL' node enforces both the
 global binary search tree ordering invariant @(lo, hi)@ and the strict AVL
-height-balance invariant @|hL - hR| <= 1@ in its type.
+height-balance invariant @|hL - hR| <= 1@ in its type, with zero-bit equality
+proofs and a single-object node layout.
 -}
 module Data.Tree.AVL.Dependent (
     -- * Balance factor and height-indexed AVL trees
     Balance (..),
-    AVLBranch (..),
     AVL (..),
     InsertAVL (..),
     cmpExtTrans,
@@ -48,18 +48,17 @@ import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
 import Data.Tree.BST.Dependent (Ext (..), cmpExt (..))
+import Data.Type.Equality (type (~))
 import Data.Type.Equality.Dependent (U, (:~:) (Refl))
 import Prelude (Bool (..), Maybe (..))
 
 {- Note [Joint ordering and height-balance invariant in AVL]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Each internal node splits cleanly into two cooperating types:
-  - 'AVLBranch' binds @foreach (k0 :: k)@ with strict lower and upper bound
-    proofs @cmpExt cmp lo (Key k0) :~: LT@ and @cmpExt cmp (Key k0) hi :~: LT@
-    at fixed child heights @hl@ and @hr@ (ordinary datatype parameters, no
-    existential binders).
-  - 'AVL' pairs a 'Balance hl hr h' witness with an 'AVLBranch' (ordinary
-    GADT with existential child heights, no @foreach@ binder).
+Constructor 'ANode' places @foreach (k0 :: k) ->@ before the existential
+child heights @forall (hl :: Nat) (hr :: Nat).@ and zero-bit bound equality
+constraints @(cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>@.
+This packs each internal AVL node into a single heap object of 5 payload
+words @(k0, bal, v, l, r)@ with zero heap words spent on ordering proofs.
 
 Rebalancing performs all four AVL rotations (LL, LR, RL, RR) while proving
 both height restoration and transitive bound preservation via 'cmpExtTrans'.
@@ -74,32 +73,17 @@ data Balance (hl :: Nat) (hr :: Nat) (h :: Nat) where
     BalE :: forall {n :: Nat}. Balance n n (Succ n)
     BalR :: forall {n :: Nat}. Balance n (Succ n) (Succ (Succ n))
 
--- | Bound-indexed AVL branch payload at fixed child heights @hl@ and @hr@.
-data
-    AVLBranch
-        (cmp :: k %U -> k %U -> Ordering)
-        (lo :: Ext k)
-        (hi :: Ext k)
-        (hl :: Nat)
-        (hr :: Nat)
-        (v :: Type)
-    where
-    MkAVLBranch ::
-        foreach (k0 :: k) ->
-        v ->
-        cmpExt cmp lo (Key k0) :~: LT ->
-        cmpExt cmp (Key k0) hi :~: LT ->
-        AVL cmp lo (Key k0) hl v ->
-        AVL cmp (Key k0) hi hr v ->
-        AVLBranch cmp lo hi hl hr v
-
 -- | Bound-indexed and height-balanced AVL tree.
 data AVL (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (h :: Nat) (v :: Type) where
     ALeaf :: AVL cmp lo hi Zero v
     ANode ::
-        forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {hl :: Nat} {hr :: Nat} {h :: Nat} {v}.
+        foreach (k0 :: k) ->
+        forall (hl :: Nat) (hr :: Nat).
+        (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
         Balance hl hr h ->
-        AVLBranch cmp lo hi hl hr v ->
+        v ->
+        AVL cmp lo (Key k0) hl v ->
+        AVL cmp (Key k0) hi hr v ->
         AVL cmp lo hi h v
 
 -- | Result of inserting into an AVL tree of height @h@: either unchanged height or @Succ h@.
@@ -161,11 +145,10 @@ emptyAVL = ALeaf
 singletonAVL ::
     forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {v}.
     foreach (k0 :: k) ->
+    (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
     v ->
-    cmpExt cmp lo (Key k0) :~: LT ->
-    cmpExt cmp (Key k0) hi :~: LT ->
     AVL cmp lo hi (Succ Zero) v
-singletonAVL k0 val loK kHi = ANode BalE (MkAVLBranch k0 val loK kHi ALeaf ALeaf)
+singletonAVL k0 val = ANode k0 BalE val ALeaf ALeaf
 
 -- | Test whether an AVL tree is empty.
 nullAVL ::
@@ -173,7 +156,7 @@ nullAVL ::
     AVL cmp lo hi h v ->
     Bool
 nullAVL ALeaf = True
-nullAVL (ANode _ _) = False
+nullAVL (ANode _ _ _ _ _) = False
 
 -- | Count the entries stored in an AVL tree.
 sizeAVL ::
@@ -181,7 +164,7 @@ sizeAVL ::
     AVL cmp lo hi h v ->
     Nat
 sizeAVL ALeaf = Zero
-sizeAVL (ANode _ (MkAVLBranch _ _ _ _ l r)) = Succ (plus (sizeAVL l) (sizeAVL r))
+sizeAVL (ANode _ _ _ l r) = Succ (plus (sizeAVL l) (sizeAVL r))
 
 -- | Compute the height of an AVL tree.
 heightAVL ::
@@ -189,7 +172,7 @@ heightAVL ::
     AVL cmp lo hi h v ->
     Nat
 heightAVL ALeaf = Zero
-heightAVL (ANode bal (MkAVLBranch _ _ _ _ l r)) = case bal of
+heightAVL (ANode _ bal _ l r) = case bal of
     BalL -> Succ (heightAVL l)
     BalE -> Succ (heightAVL l)
     BalR -> Succ (heightAVL r)
@@ -203,7 +186,7 @@ lookupAVL ::
     Maybe v
 lookupAVL cmp q t = case t of
     ALeaf -> Nothing
-    ANode _ (MkAVLBranch k0 v _ _ l r) -> case cmp q k0 of
+    ANode k0 _ v l r -> case cmp q k0 of
         LT -> lookupAVL cmp q l
         EQ -> Just v
         GT -> lookupAVL cmp q r
@@ -216,75 +199,51 @@ rotRight ::
     foreach (lo :: Ext k) ->
     foreach (hi :: Ext k) ->
     foreach (k0 :: k) ->
+    (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
     v ->
-    cmpExt cmp lo (Key k0) :~: LT ->
-    cmpExt cmp (Key k0) hi :~: LT ->
     AVL cmp lo (Key k0) (Succ (Succ n)) v ->
     AVL cmp (Key k0) hi n v ->
     InsertAVL cmp lo hi (Succ (Succ n)) v
-rotRight cmp ord lo hi k0 v0 _ kHi l r = case l of
-    ANode balL (MkAVLBranch kl vl loKl klK0 ll lr) ->
-        let klHi :: cmpExt cmp (Key kl) hi :~: LT
-            klHi = cmpExtTrans cmp ord (Key kl) (Key k0) hi klK0 kHi
-         in case balL of
+rotRight cmp ord lo hi k0 v0 l r = case l of
+    ANode kl balL vl ll lr ->
+        case cmpExtTrans cmp ord (Key kl) (Key k0) hi Refl Refl of
+            Refl -> case balL of
                 BalL ->
-                    SameH
-                        ( ANode
-                            BalE
-                            (MkAVLBranch kl vl loKl klHi ll (ANode BalE (MkAVLBranch k0 v0 klK0 kHi lr r)))
-                        )
+                    SameH (ANode kl BalE vl ll (ANode k0 BalE v0 lr r))
                 BalE ->
-                    GrowH
-                        ( ANode
-                            BalR
-                            (MkAVLBranch kl vl loKl klHi ll (ANode BalL (MkAVLBranch k0 v0 klK0 kHi lr r)))
-                        )
+                    GrowH (ANode kl BalR vl ll (ANode k0 BalL v0 lr r))
                 BalR -> case lr of
-                    ANode balM (MkAVLBranch km vm klKm kmK0 ml mr) ->
-                        let loKm :: cmpExt cmp lo (Key km) :~: LT
-                            loKm = cmpExtTrans cmp ord lo (Key kl) (Key km) loKl klKm
-                            kmHi :: cmpExt cmp (Key km) hi :~: LT
-                            kmHi = cmpExtTrans cmp ord (Key km) (Key k0) hi kmK0 kHi
-                         in case balM of
-                                BalE ->
-                                    SameH
-                                        ( ANode
-                                            BalE
-                                            ( MkAVLBranch
+                    ANode km balM vm ml mr ->
+                        case cmpExtTrans cmp ord lo (Key kl) (Key km) Refl Refl of
+                            Refl -> case cmpExtTrans cmp ord (Key km) (Key k0) hi Refl Refl of
+                                Refl -> case balM of
+                                    BalE ->
+                                        SameH
+                                            ( ANode
                                                 km
+                                                BalE
                                                 vm
-                                                loKm
-                                                kmHi
-                                                (ANode BalE (MkAVLBranch kl vl loKl klKm ll ml))
-                                                (ANode BalE (MkAVLBranch k0 v0 kmK0 kHi mr r))
+                                                (ANode kl BalE vl ll ml)
+                                                (ANode k0 BalE v0 mr r)
                                             )
-                                        )
-                                BalL ->
-                                    SameH
-                                        ( ANode
-                                            BalE
-                                            ( MkAVLBranch
+                                    BalL ->
+                                        SameH
+                                            ( ANode
                                                 km
+                                                BalE
                                                 vm
-                                                loKm
-                                                kmHi
-                                                (ANode BalE (MkAVLBranch kl vl loKl klKm ll ml))
-                                                (ANode BalR (MkAVLBranch k0 v0 kmK0 kHi mr r))
+                                                (ANode kl BalE vl ll ml)
+                                                (ANode k0 BalR v0 mr r)
                                             )
-                                        )
-                                BalR ->
-                                    SameH
-                                        ( ANode
-                                            BalE
-                                            ( MkAVLBranch
+                                    BalR ->
+                                        SameH
+                                            ( ANode
                                                 km
+                                                BalE
                                                 vm
-                                                loKm
-                                                kmHi
-                                                (ANode BalL (MkAVLBranch kl vl loKl klKm ll ml))
-                                                (ANode BalE (MkAVLBranch k0 v0 kmK0 kHi mr r))
+                                                (ANode kl BalL vl ll ml)
+                                                (ANode k0 BalE v0 mr r)
                                             )
-                                        )
 
 -- | Rebalance a right-heavy node whose right child grew from @Succ n@ to @Succ (Succ n)@.
 rotLeft ::
@@ -294,75 +253,51 @@ rotLeft ::
     foreach (lo :: Ext k) ->
     foreach (hi :: Ext k) ->
     foreach (k0 :: k) ->
+    (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
     v ->
-    cmpExt cmp lo (Key k0) :~: LT ->
-    cmpExt cmp (Key k0) hi :~: LT ->
     AVL cmp lo (Key k0) n v ->
     AVL cmp (Key k0) hi (Succ (Succ n)) v ->
     InsertAVL cmp lo hi (Succ (Succ n)) v
-rotLeft cmp ord lo hi k0 v0 loK _ l r = case r of
-    ANode balR (MkAVLBranch kr vr k0Kr krHi rl rr) ->
-        let loKr :: cmpExt cmp lo (Key kr) :~: LT
-            loKr = cmpExtTrans cmp ord lo (Key k0) (Key kr) loK k0Kr
-         in case balR of
+rotLeft cmp ord lo hi k0 v0 l r = case r of
+    ANode kr balR vr rl rr ->
+        case cmpExtTrans cmp ord lo (Key k0) (Key kr) Refl Refl of
+            Refl -> case balR of
                 BalR ->
-                    SameH
-                        ( ANode
-                            BalE
-                            (MkAVLBranch kr vr loKr krHi (ANode BalE (MkAVLBranch k0 v0 loK k0Kr l rl)) rr)
-                        )
+                    SameH (ANode kr BalE vr (ANode k0 BalE v0 l rl) rr)
                 BalE ->
-                    GrowH
-                        ( ANode
-                            BalL
-                            (MkAVLBranch kr vr loKr krHi (ANode BalR (MkAVLBranch k0 v0 loK k0Kr l rl)) rr)
-                        )
+                    GrowH (ANode kr BalL vr (ANode k0 BalR v0 l rl) rr)
                 BalL -> case rl of
-                    ANode balM (MkAVLBranch km vm k0Km kmKr ml mr) ->
-                        let loKm :: cmpExt cmp lo (Key km) :~: LT
-                            loKm = cmpExtTrans cmp ord lo (Key k0) (Key km) loK k0Km
-                            kmHi :: cmpExt cmp (Key km) hi :~: LT
-                            kmHi = cmpExtTrans cmp ord (Key km) (Key kr) hi kmKr krHi
-                         in case balM of
-                                BalE ->
-                                    SameH
-                                        ( ANode
-                                            BalE
-                                            ( MkAVLBranch
+                    ANode km balM vm ml mr ->
+                        case cmpExtTrans cmp ord lo (Key k0) (Key km) Refl Refl of
+                            Refl -> case cmpExtTrans cmp ord (Key km) (Key kr) hi Refl Refl of
+                                Refl -> case balM of
+                                    BalE ->
+                                        SameH
+                                            ( ANode
                                                 km
+                                                BalE
                                                 vm
-                                                loKm
-                                                kmHi
-                                                (ANode BalE (MkAVLBranch k0 v0 loK k0Km l ml))
-                                                (ANode BalE (MkAVLBranch kr vr kmKr krHi mr rr))
+                                                (ANode k0 BalE v0 l ml)
+                                                (ANode kr BalE vr mr rr)
                                             )
-                                        )
-                                BalL ->
-                                    SameH
-                                        ( ANode
-                                            BalE
-                                            ( MkAVLBranch
+                                    BalL ->
+                                        SameH
+                                            ( ANode
                                                 km
+                                                BalE
                                                 vm
-                                                loKm
-                                                kmHi
-                                                (ANode BalE (MkAVLBranch k0 v0 loK k0Km l ml))
-                                                (ANode BalR (MkAVLBranch kr vr kmKr krHi mr rr))
+                                                (ANode k0 BalE v0 l ml)
+                                                (ANode kr BalR vr mr rr)
                                             )
-                                        )
-                                BalR ->
-                                    SameH
-                                        ( ANode
-                                            BalE
-                                            ( MkAVLBranch
+                                    BalR ->
+                                        SameH
+                                            ( ANode
                                                 km
+                                                BalE
                                                 vm
-                                                loKm
-                                                kmHi
-                                                (ANode BalL (MkAVLBranch k0 v0 loK k0Km l ml))
-                                                (ANode BalE (MkAVLBranch kr vr kmKr krHi mr rr))
+                                                (ANode k0 BalL v0 l ml)
+                                                (ANode kr BalE vr mr rr)
                                             )
-                                        )
 
 -- | Insert or update @(q, val)@ in an AVL tree while preserving both bounds and height balance.
 insertAVL ::
@@ -372,29 +307,29 @@ insertAVL ::
     foreach (lo :: Ext k) ->
     foreach (hi :: Ext k) ->
     foreach (q :: k) ->
+    (cmpExt cmp lo (Key q) ~ LT, cmpExt cmp (Key q) hi ~ LT) =>
     v ->
-    cmpExt cmp lo (Key q) :~: LT ->
-    cmpExt cmp (Key q) hi :~: LT ->
     AVL cmp lo hi h v ->
     InsertAVL cmp lo hi h v
-insertAVL cmp ord lo hi q val loQ qHi t = case t of
-    ALeaf -> GrowH (ANode BalE (MkAVLBranch q val loQ qHi ALeaf ALeaf))
-    ANode bal (MkAVLBranch k0 v0 loK kHi l r) -> case cmpOrdW cmp q k0 of
-        EQW -> SameH (ANode bal (MkAVLBranch k0 val loK kHi l r))
-        LTW -> case insertAVL cmp ord lo (Key k0) q val loQ Refl l of
-            SameH l' -> SameH (ANode bal (MkAVLBranch k0 v0 loK kHi l' r))
+insertAVL cmp ord lo hi q val t = case t of
+    ALeaf -> GrowH (ANode q BalE val ALeaf ALeaf)
+    ANode k0 bal v0 l r -> case cmpOrdW cmp q k0 of
+        EQW -> SameH (ANode k0 bal val l r)
+        LTW -> case insertAVL cmp ord lo (Key k0) q val l of
+            SameH l' -> SameH (ANode k0 bal v0 l' r)
             GrowH l' -> case bal of
-                BalR -> SameH (ANode BalE (MkAVLBranch k0 v0 loK kHi l' r))
-                BalE -> GrowH (ANode BalL (MkAVLBranch k0 v0 loK kHi l' r))
-                BalL -> rotRight cmp ord lo hi k0 v0 loK kHi l' r
+                BalR -> SameH (ANode k0 BalE v0 l' r)
+                BalE -> GrowH (ANode k0 BalL v0 l' r)
+                BalL -> rotRight cmp ord lo hi k0 v0 l' r
         GTW -> case ord of
             MkIsTotalOrder _ _ fl _ ->
-                case insertAVL cmp ord (Key k0) hi q val (fl q k0 Refl) qHi r of
-                    SameH r' -> SameH (ANode bal (MkAVLBranch k0 v0 loK kHi l r'))
-                    GrowH r' -> case bal of
-                        BalL -> SameH (ANode BalE (MkAVLBranch k0 v0 loK kHi l r'))
-                        BalE -> GrowH (ANode BalR (MkAVLBranch k0 v0 loK kHi l r'))
-                        BalR -> rotLeft cmp ord lo hi k0 v0 loK kHi l r'
+                case fl q k0 (Refl :: cmp q k0 :~: GT) of
+                    Refl -> case insertAVL cmp ord (Key k0) hi q val r of
+                        SameH r' -> SameH (ANode k0 bal v0 l r')
+                        GrowH r' -> case bal of
+                            BalL -> SameH (ANode k0 BalE v0 l r')
+                            BalE -> GrowH (ANode k0 BalR v0 l r')
+                            BalR -> rotLeft cmp ord lo hi k0 v0 l r'
 
 -- | Map a function over every value stored in an AVL tree without changing keys, bounds, or height.
 mapAVL ::
@@ -403,8 +338,8 @@ mapAVL ::
     AVL cmp lo hi h v ->
     AVL cmp lo hi h w
 mapAVL _ ALeaf = ALeaf
-mapAVL f (ANode bal (MkAVLBranch k0 v loK kHi l r)) =
-    ANode bal (MkAVLBranch k0 (f v) loK kHi (mapAVL f l) (mapAVL f r))
+mapAVL f (ANode k0 bal v l r) =
+    ANode k0 bal (f v) (mapAVL f l) (mapAVL f r)
 
 -- | Collect the key-value entries of an AVL tree in ascending key order.
 toAscListAVL ::
@@ -412,7 +347,7 @@ toAscListAVL ::
     AVL cmp lo hi h v ->
     [(k, v)]
 toAscListAVL ALeaf = []
-toAscListAVL (ANode _ (MkAVLBranch k0 v _ _ l r)) =
+toAscListAVL (ANode k0 _ v l r) =
     append (toAscListAVL l) ((k0, v) : toAscListAVL r)
 
 -- | Height-erased ordered map backed by an intrinsically balanced 'AVL' tree.
@@ -432,7 +367,7 @@ singletonAVLMap ::
     foreach (k0 :: k) ->
     v ->
     AVLMap cmp v
-singletonAVLMap k0 val = MkAVLMap (singletonAVL k0 val Refl Refl)
+singletonAVLMap k0 val = MkAVLMap (singletonAVL k0 val)
 
 -- | Test whether a balanced map is empty.
 nullAVLMap :: forall {k} {cmp :: k %U -> k %U -> Ordering} {v}. AVLMap cmp v -> Bool
@@ -476,7 +411,7 @@ insertAVLMap ::
     AVLMap cmp v ->
     AVLMap cmp v
 insertAVLMap cmp ord q val (MkAVLMap t) =
-    case insertAVL cmp ord NegInf PosInf q val Refl Refl t of
+    case insertAVL cmp ord NegInf PosInf q val t of
         SameH t' -> MkAVLMap t'
         GrowH t' -> MkAVLMap t'
 

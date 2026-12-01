@@ -54,7 +54,7 @@ import Data.Tree.BST.Dependent (
     toAscListBST,
     toPlainBST,
  )
-import Data.Type.Equality.Dependent (U, (:~:) (Refl))
+import Data.Type.Equality.Dependent (U)
 import Prelude (Bool (..), Maybe (..))
 
 -- | Finite map ordered by comparator @cmp@ with strict @NegInf@ and @PosInf@ bounds.
@@ -71,7 +71,7 @@ singleton ::
     foreach (k0 :: k) ->
     v ->
     Map cmp v
-singleton k0 val = singletonBST k0 val Refl Refl
+singleton k0 val = singletonBST k0 val
 
 -- | Test whether a map is empty.
 null :: forall {k} {cmp :: k %U -> k %U -> Ordering} {v}. Map cmp v -> Bool
@@ -110,7 +110,7 @@ insert ::
     v ->
     Map cmp v ->
     Map cmp v
-insert cmp ord q val m = insertBST cmp ord q val Refl Refl m
+insert cmp ord q val m = insertBST cmp ord q val m
 
 -- | Build a map from a list of key-value pairs; later duplicates replace earlier ones.
 fromList ::

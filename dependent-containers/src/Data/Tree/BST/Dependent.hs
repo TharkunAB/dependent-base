@@ -53,15 +53,17 @@ import Data.Tree.BST.Dependent.Internal (
     sizePlain (..),
     toAscListPlain (..),
  )
+import Data.Type.Equality (type (~))
 import Data.Type.Equality.Dependent (U, (:~:) (Refl))
 import Prelude (Bool (..), Maybe (..))
 
 {- Note [Bound-indexed BST and promotable model]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Constructor 'Node' binds each node key with @foreach (k0 :: k)@ and stores
-proofs @cmpExt cmp lo (Key k0) :~: LT@ and @cmpExt cmp (Key k0) hi :~: LT@,
-so every 'BST' value enforces the global binary search tree invariant in its
-type.
+zero-bit equality constraints @(cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>@
+after the retained key binder. Every 'BST' value enforces the global binary
+search tree invariant in its type while keeping the exact 4-word node layout
+@(k0, v, l, r)@ of 'PlainBST' at runtime.
 
 Because constructors with retained @foreach@ fields cannot yet be promoted to
 type indices (known limitation L1), 'PlainBST' provides the matching pure
@@ -75,9 +77,8 @@ data BST (cmp :: k %U -> k %U -> Ordering) (lo :: Ext k) (hi :: Ext k) (v :: Typ
     Leaf :: BST cmp lo hi v
     Node ::
         foreach (k0 :: k) ->
+        (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
         v ->
-        cmpExt cmp lo (Key k0) :~: LT ->
-        cmpExt cmp (Key k0) hi :~: LT ->
         BST cmp lo (Key k0) v ->
         BST cmp (Key k0) hi v ->
         BST cmp lo hi v
@@ -90,21 +91,20 @@ emptyBST = Leaf
 singletonBST ::
     forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {v}.
     foreach (k0 :: k) ->
+    (cmpExt cmp lo (Key k0) ~ LT, cmpExt cmp (Key k0) hi ~ LT) =>
     v ->
-    cmpExt cmp lo (Key k0) :~: LT ->
-    cmpExt cmp (Key k0) hi :~: LT ->
     BST cmp lo hi v
-singletonBST k0 val loK kHi = Node k0 val loK kHi Leaf Leaf
+singletonBST k0 val = Node k0 val Leaf Leaf
 
 -- | Test whether a bounded binary search tree is empty.
 nullBST :: forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {v}. BST cmp lo hi v -> Bool
 nullBST Leaf = True
-nullBST (Node _ _ _ _ _ _) = False
+nullBST (Node _ _ _ _) = False
 
 -- | Count the entries of a bounded binary search tree.
 sizeBST :: forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {v}. BST cmp lo hi v -> Nat
 sizeBST Leaf = Zero
-sizeBST (Node _ _ _ _ l r) = Succ (plus (sizeBST l) (sizeBST r))
+sizeBST (Node _ _ l r) = Succ (plus (sizeBST l) (sizeBST r))
 
 -- | Look up key @q@ in a bounded binary search tree.
 lookupBST ::
@@ -115,7 +115,7 @@ lookupBST ::
     Maybe v
 lookupBST cmp q t = case t of
     Leaf -> Nothing
-    Node k0 v _ _ l r -> case cmp q k0 of
+    Node k0 v l r -> case cmp q k0 of
         LT -> lookupBST cmp q l
         EQ -> Just v
         GT -> lookupBST cmp q r
@@ -137,19 +137,18 @@ insertBST ::
     foreach (cmp :: k -> k -> Ordering) ->
     IsTotalOrder cmp ->
     foreach (q :: k) ->
+    (cmpExt cmp lo (Key q) ~ LT, cmpExt cmp (Key q) hi ~ LT) =>
     v ->
-    cmpExt cmp lo (Key q) :~: LT ->
-    cmpExt cmp (Key q) hi :~: LT ->
     BST cmp lo hi v ->
     BST cmp lo hi v
-insertBST cmp ord q val loQ qHi t = case t of
-    Leaf -> Node q val loQ qHi Leaf Leaf
-    Node k0 v0 loK kHi l r -> case cmpOrdW cmp q k0 of
-        LTW -> Node k0 v0 loK kHi (insertBST cmp ord q val loQ Refl l) r
-        EQW -> Node k0 val loK kHi l r
+insertBST cmp ord q val t = case t of
+    Leaf -> Node q val Leaf Leaf
+    Node k0 v0 l r -> case cmpOrdW cmp q k0 of
+        LTW -> Node k0 v0 (insertBST cmp ord q val l) r
+        EQW -> Node k0 val l r
         GTW -> case ord of
-            MkIsTotalOrder _ _ fl _ ->
-                Node k0 v0 loK kHi l (insertBST cmp ord q val (fl q k0 Refl) qHi r)
+            MkIsTotalOrder _ _ fl _ -> case fl q k0 (Refl :: cmp q k0 :~: GT) of
+                Refl -> Node k0 v0 l (insertBST cmp ord q val r)
 
 -- | Map a function over every value stored in a 'BST' without changing its keys or bounds.
 mapBST ::
@@ -158,7 +157,7 @@ mapBST ::
     BST cmp lo hi v ->
     BST cmp lo hi w
 mapBST _ Leaf = Leaf
-mapBST f (Node k0 v loK kHi l r) = Node k0 (f v) loK kHi (mapBST f l) (mapBST f r)
+mapBST f (Node k0 v l r) = Node k0 (f v) (mapBST f l) (mapBST f r)
 
 -- | Collect the key-value pairs of a 'BST' in ascending key order.
 toAscListBST ::
@@ -166,7 +165,7 @@ toAscListBST ::
     BST cmp lo hi v ->
     [(k, v)]
 toAscListBST Leaf = []
-toAscListBST (Node k0 v _ _ l r) = append (toAscListBST l) ((k0, v) : toAscListBST r)
+toAscListBST (Node k0 v l r) = append (toAscListBST l) ((k0, v) : toAscListBST r)
 
 -- | Erase the bound proofs of a 'BST' to obtain its 'PlainBST' functional model.
 toPlainBST ::
@@ -174,7 +173,7 @@ toPlainBST ::
     BST cmp lo hi v ->
     PlainBST k v
 toPlainBST Leaf = PLeaf
-toPlainBST (Node k0 v _ _ l r) = PNode k0 v (toPlainBST l) (toPlainBST r)
+toPlainBST (Node k0 v l r) = PNode k0 v (toPlainBST l) (toPlainBST r)
 
 -- | Looking up any key in an empty 'PlainBST' returns 'Nothing'.
 lookupPlainEmpty ::
