@@ -22,6 +22,7 @@ library
   exposed-modules:
     Data.Array.Dependent
     Data.Array.Int.Dependent
+    Data.Array.Linear.Dependent
     Data.Array.Mutable.Linear.Dependent
     Data.BitSet.Dependent
     Data.Buffer.Linear.Dependent

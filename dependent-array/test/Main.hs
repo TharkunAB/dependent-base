@@ -33,6 +33,7 @@ import Data.Array.Dependent (
     zipWithArray,
  )
 import Data.Array.Int.Dependent qualified as IA
+import Data.Array.Linear.Dependent qualified as LA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.BitSet.Dependent qualified as BS
 import Data.Buffer.Linear.Dependent qualified as Buf
@@ -575,5 +576,58 @@ main = do
                 discarded = Buf.withByteBuffer (4 :: Nat) Buf.consumeBuf
             assertBool "ByteBuffer consumeBuf" (discarded == ())
         Nothing -> error "expected valid 5-byte ASCII Utf8Text"
+
+    -- Unified linear LArray & LIntArray + in-place worst-case O(n log n) heapsort & reverse
+    let lArrRes :: (Int, [Int])
+        lArrRes =
+            LA.withLArray
+                (3 :: Nat)
+                (0 :: Int)
+                ( \a ->
+                    let a' = LA.writeLArray (FS (FS FZ)) 30 (LA.writeLArray (FS FZ) 20 (LA.writeLArray FZ 10 a))
+                        a'' = LA.swapLArray FZ (FS (FS FZ)) a'
+                     in case LA.readLArray FZ a'' of
+                            (Ur firstVal, a''') ->
+                                case LA.freezeLArray a''' of
+                                    Ur frozen -> Ur (firstVal, toListArray frozen)
+                )
+    assertBool "LArray withLArray/write/swap/read/freeze" (lArrRes == (30, [30, 20, 10]))
+
+    let unsorted8 :: IA.IntArray (8 :: Nat)
+        unsorted8 =
+            LA.withLIntArray
+                (8 :: Nat)
+                0
+                ( \m0 ->
+                    let vals = [42, -7, minBound, 15, 42, maxBound, 0, -7]
+                        writeAll :: [Int] -> Int -> LA.LIntArray (8 :: Nat) %1 -> LA.LIntArray (8 :: Nat)
+                        writeAll [] _ m = m
+                        writeAll (v : vs) idx m =
+                            case IA.mkIntIx idx (IA.replicateIntArray (8 :: Nat) 0) of
+                                Just ix -> writeAll vs (idx + 1) (LA.writeLIntArrayIx ix v m)
+                                Nothing -> m
+                     in LA.freezeLIntArray (writeAll vals 0 m0)
+                )
+        sorted8 = LA.sortIntArray unsorted8
+        expectedSorted8 = [minBound, -7, -7, 0, 15, 42, 42, maxBound]
+    assertBool "LIntArray sortIntArray (duplicates + minBound/maxBound)" (IA.toListIntArray sorted8 == expectedSorted8)
+    assertBool "LIntArray sortIntArray leaves original unchanged" (IA.toListIntArray unsorted8 == [42, -7, minBound, 15, 42, maxBound, 0, -7])
+    let revAndCheck :: (Bool, Bool, [Int])
+        revAndCheck =
+            LA.thawLIntArray
+                sorted8
+                ( \m0 ->
+                    case LA.isSortedLIntArray m0 of
+                        (Ur wasSorted, m1) ->
+                            let m2 = LA.reverseLIntArray m1
+                             in case LA.isSortedLIntArray m2 of
+                                    (Ur revSorted, m3) ->
+                                        let m4 = LA.sortLIntArray m3
+                                         in case LA.freezeLIntArray m4 of
+                                                Ur finalArr -> Ur (wasSorted, revSorted, IA.toListIntArray finalArr)
+                )
+    assertBool "LIntArray isSorted/reverseLIntArray/re-sort" (revAndCheck == (True, False, expectedSorted8))
+    assertBool "LIntArray sort empty (0)" (IA.toListIntArray (LA.sortIntArray (IA.replicateIntArray Zero 0)) == [])
+    assertBool "LIntArray sort singleton (1)" (IA.toListIntArray (LA.sortIntArray (IA.replicateIntArray (1 :: Nat) 99)) == [99])
 
     putStrLn "dependent-array-laws: ok"
