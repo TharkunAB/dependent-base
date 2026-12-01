@@ -1,6 +1,12 @@
 # dependent-base
 
-`dependent-base` is a standard library for Dependent Haskell. It follows the module organization of [`linear-base`](https://github.com/tweag/linear-base): modules re-export GHC `base` runtime datatypes directly (`Bool`, `Maybe`, `Either`, `(,)`, `[]`, `Ordering`, `Void`, `(:~:)`, `(:~~:)`, `Sigma`, `Exists`) without wrapper types or data copying, and pair them with certified total operations, indexed containers, decision procedures, and proof combinators.
+This repository hosts the core standard library monorepo for Dependent Haskell:
+
+- **`dependent-base`** (repository root): core runtime datatypes, certified total operations, indexed vectors and lists, decision procedures, and proof combinators. Strictly `base`-only and buildable standalone.
+- **`dependent-math`** (`dependent-math/`): isomorphisms and equivalences, order and relation theory, algebraic structures with verified laws, and category theory.
+- **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, bound-indexed binary search trees, ordered maps and sets, and certified rose trees.
+
+`dependent-base` follows the module organization of [`linear-base`](https://github.com/tweag/linear-base): modules re-export GHC `base` runtime datatypes directly (`Bool`, `Maybe`, `Either`, `(,)`, `[]`, `NonEmpty`, `Ordering`, `Void`, `(:~:)`, `(:~~:)`, `Sigma`, `Exists`) without wrapper types or data copying, and pair them with certified total operations and proof combinators.
 
 All modules use `{-# LANGUAGE DependentTypes #-}` and ASCII GHC `base` identifiers. Ordinary Haskell modules (including `Haskell2010` modules without `-XDependentTypes`) can import `dependent-base` interfaces directly.
 
@@ -29,13 +35,15 @@ plusZeroSucc = plusZero . Succ
 
 ## Module hierarchy
 
+### `dependent-base`
+
 | Module | Contents |
 | --- | --- |
 | `Prelude.Dependent` | Dependent prelude re-exporting `(.)`, `($)`, `base` types, `Nat`, `Fin`, `Vec`, `All`, `Sigma`, `Pack`, `(:~:)`, `Inspect`, and `DecEq` |
 | `Data.Function.Dependent` | Dependent `(.)`, `composeDep`, `composeSigma`, `($)`, `applyDep`, `idDep`, `constDep`, `flipDep`, `on` |
 | `Data.Type.Equality.Dependent` | `(:~:)`, `(:~~:)`, `cong`, `cong2`, `congApp`, `subst`, `rewrite`, `begin`, `stepEq`, `stepRefl`, `(===)`, `qed`, `Inspect`, `inspect` |
 | `Data.Type.Ord.Dependent.Axioms` | Laws of `CmpNat` and `CmpSymbol`: the audited axioms `cmpNatFlip`, `cmpNatTrans`, `cmpSymbolFlip`, `cmpSymbolTrans`, and the solver-proved `cmpNatRefl`, `cmpNatEq`, `cmpSymbolRefl`, `cmpSymbolEq` |
-| `Data.Decision` | `Void`, `absurd`, `Not`, `Dec`, `Reflects`, `ReflectsBool`, `DecEq` |
+| `Data.Decision` | `Void`, `absurd`, `Not`, `Iff`, `Dec`, `DecPred`, `DecRel`, `tBool`, `toWitness`, `fromWitness`, `decIff`, `decMap`, `Reflects`, `ReflectsBool`, `reflectsToDec`, `DecEq` |
 | `Data.Bool.Dependent` | Certified `Bool` operations and Boolean algebra laws |
 | `Data.Maybe.Dependent` | Certified `Maybe` operations, `mapMaybe`, `catMaybes`, and functor/round-trip laws |
 | `Data.Either.Dependent` | Certified `Either` operations and sum isomorphism laws |
@@ -49,17 +57,68 @@ plusZeroSucc = plusZero . Succ
 | `Data.List.Dependent` | Certified `size`, `append`, `shunt`, `reverseShunt`, `takeSize`, and `base` list operations |
 | `Data.List.Dependent.Properties` | Length, append, map, zip, and `reverseShuntInvolutive` laws |
 | `Data.List.Dependent.All` | Universal (`All`) and existential (`Any`) list predicates, `Elem`, `lookupAll`, `decAll`, `decAny`, `decElem` |
+| `Data.List.NonEmpty.Dependent` | Certified `NonEmpty` operations (`headNE`, `tailNE`, `lengthNE`, `toListNE`, `appendNE`, `mapNE`, `reverseNE`), `AllNE`, `AnyNE`, and functor/length/append laws |
 | `Data.Sigma.Dependent` | Retained dependent pairs (`Sigma`, `first`, `second`, `withSigma`, `mapSigma`, `currySigma`, `uncurrySigma`) |
 | `Data.Exists.Dependent` | Erased existential packages (`Pack`, `(/\)`, `Witness`, `withExists`, `mapExists`, `uncurryExists`) |
 
+### `dependent-math`
+
+| Module | Contents |
+| --- | --- |
+| `Data.Iso.Dependent` | `Iff`, `Embed`, `Iso` (`MkIso`), `FunExt`, combinators (`isoRefl`, `isoSym`, `isoTrans`), structural congruences (`Either`, `(,)`, `Maybe`, `[]`, `Vec`), type-semiring isomorphisms, and exponential `Iff` equivalences |
+| `Data.Relation.Dependent` | `Rel`, relation properties, `EquivalenceBundle`, `PreorderBundle`, `PartialOrderBundle`, `OrdW`, `NotGT`, `IsTotalOrder`, `TotalOrderBundle`, canonical `Nat`/`Bool`/`Ordering` total orders, and impredicative `Leibniz` equality |
+| `Data.Algebra.Dependent` | Law records (`IsSemigroup`, `IsMonoid`, `IsCommutativeMonoid`, `IsSemiring`), first-class bundles, homomorphisms (`IsSemigroupHom`, `IsMonoidHom`), generic laws (identity uniqueness, homomorphism composition), and canonical `Nat`/`Bool`/`[]`/`Ordering` instances |
+| `Data.Category.Dependent` | `Category` class, `MorEq`/`IdMor`/`CompMor` open type families, `CatIso`, `Hask`, `Discrete`, `Preorder`, `Op`, `Prod`, erased-function `IsFunctor` and `IsNatTrans` bundles, and `Maybe`/`[]`/`Vec` functors and natural transformations |
+
+### `dependent-containers`
+
+| Module | Contents |
+| --- | --- |
+| `Data.List.Sorted.Dependent` | Comparator-polymorphic `Sorted`, `SortedList`, inductive `Perm`, `decSorted`, and certified insertion sort (`insertSortSorted`, `insertSortPerm`) |
+| `Data.Tree.BST.Dependent` | Extended bounds (`Ext`, `cmpExt`), intrinsically bound-indexed `BST`, and the promotable `PlainBST` model with lookup laws (`lookupPlainEmpty`, `lookupPlainInsertSame`, `lookupPlainInsertOther`) |
+| `Data.Map.Dependent` | Intrinsically ordered finite maps (`Map`) backed by `BST` |
+| `Data.Set.Dependent` | Intrinsically ordered finite sets (`Set`) backed by unit-valued `Map` |
+| `Data.Tree.Dependent` | Certified rose trees (`Tree`), `AllTree`/`AnyTree` predicates and decision procedures, and verified size and functor laws |
+
 ## Building and testing
 
-Build and run the test suite with a Dependent Haskell GHC compiler:
+Build and run all packages and test suites with a Dependent Haskell GHC compiler:
 
 ```bash
 cabal build --with-compiler=/path/to/ghc all
 cabal test --with-compiler=/path/to/ghc all
 ```
+
+`dependent-base` also builds standalone without `dependent-math` or `dependent-containers`:
+
+```bash
+cabal test --with-compiler=/path/to/ghc dependent-base
+```
+
+## Roadmap
+
+### Efficient code extraction and fusion
+
+- Keep runtime execution cost on par with ordinary Haskell by erasing proofs and zero-overhead type indices while preserving GHC optimizations.
+- Develop fusion-preserving dependently typed list operations (`build`/`foldr` rewrite rules paired with certified equations) so verified list code retains GHC list fusion.
+
+### `dependent-math` expansions
+
+- **Peano order algebra and apartness**: strict/non-strict order laws (`Lt`, `Le`), constructive trichotomy and dichotomy, constructive apartness (`Neq`), and additive order monotonicity.
+- **Constructive finite-height lattice fixed points**: Kleene / Knaster-Tarski least and greatest prefixed points with slack-measure termination, soundness/minimality proofs, and pointwise lifting over lists and tables.
+- **Abstract Rewriting Systems (ARS)**: reflexive-transitive closure (`Star`), joinability (`Join`), Takahashi complete-development confluence (triangle, diamond, strip, Church-Rosser), and weak simulation lifting.
+- **Indexed list lookup and order-preserving injections**: `Lookup`, `Len`, `Insert`, and simplicial thinning/thickening (`Delta_+`) commutation and cancellation laws.
+
+### `dependent-containers` expansions
+
+- **Balanced search trees**: AVL, red-black, or weight-balanced trees behind the `Map`/`Set` interface.
+- **Radix / Patricia tries**: `IntMap`/`IntSet` and `NatMap`/`NatSet`.
+- **Measured finger trees**: `Data.Sequence.Dependent` with size and measure annotations.
+
+### Future packages
+
+- **`dependent-array`**: type-level bounds-checked arrays combining `-XLinearTypes` and `-XDependentTypes` for safe zero-check in-place mutation and `freeze`.
+- **Longer-term libraries**: `dependent-transformers`, `dependent-mtl`, and `dependent-stm`.
 
 ## License
 
