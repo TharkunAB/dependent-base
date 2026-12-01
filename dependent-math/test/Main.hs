@@ -12,9 +12,11 @@ import Data.Algebra.Dependent qualified as Alg
 import Data.Bool.Dependent ((||) (..))
 import Data.Category.Dependent qualified as Cat
 import Data.Decision (Dec (..), Not, absurd)
+import Data.Fin.Dependent (Fin (..))
 import Data.Iso.Dependent qualified as Iso
 import Data.Lattice.FixedPoint.Dependent qualified as Lfp
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
+import Data.List.Thinning.Dependent qualified as Thin
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.Nat.Order.Dependent qualified as NatOrd
 import Data.Relation.Dependent qualified as Rel
@@ -462,8 +464,76 @@ checkRewriting =
             Rw.StarStep _ _ -> False
      in detOk && crOk && jtOk && simOk && nfUniqueOk && case confDec twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True
 
+checkThinning :: Bool
+checkThinning =
+    let zero = Zero
+        one = Succ zero
+        two = Succ one
+        three = Succ two
+        xs :: [Nat]
+        xs = [zero, two]
+        ins :: Thin.Insert '[Zero, Succ (Succ Zero)] (Succ Zero) (Succ Zero) '[Zero, Succ Zero, Succ (Succ Zero)]
+        ins = Thin.InsertThere Thin.InsertHere
+        lk0 :: Thin.Lookup '[Zero, Succ (Succ Zero)] Zero Zero
+        lk0 = Thin.LookupHere
+        lk1 :: Thin.Lookup '[Zero, Succ (Succ Zero)] (Succ Zero) (Succ (Succ Zero))
+        lk1 = Thin.LookupThere Thin.LookupHere
+        lkIns :: Thin.Lookup '[Zero, Succ Zero, Succ (Succ Zero)] (Succ Zero) (Succ Zero)
+        lkIns = Thin.insertLookupHere ins
+        lkShifted :: Thin.Lookup '[Zero, Succ Zero, Succ (Succ Zero)] (Succ (Succ Zero)) (Succ (Succ Zero))
+        lkShifted = Thin.insertLookupShift ins lk1
+        lkThicked :: Thin.Lookup '[Zero, Succ (Succ Zero)] (Succ Zero) (Succ (Succ Zero))
+        lkThicked = Thin.insertLookupThick one two one ins lkShifted Refl
+        decOk =
+            (case Thin.lookupDec xs one of Yes (Thin.MkLookupAt _) -> True; No _ -> False)
+                && (case Thin.lookupDec xs three of No _ -> True; Yes _ -> False)
+        lenOk =
+            case Thin.lenUnique (Thin.lengthToLen xs) (Thin.LenCons (Thin.LenCons Thin.LenNil)) of
+                Refl ->
+                    case Thin.lenEqLength (Thin.insertLen ins (Thin.lengthToLen xs)) of
+                        Refl -> case Thin.lookupLtLen lkIns (Thin.insertLen ins (Thin.lengthToLen xs)) of
+                            LESucc _ -> True
+        uniqOk =
+            (case Thin.lookupUnique lk0 Thin.LookupHere of Refl -> True)
+                && (case Thin.lookupUnique lkThicked lk1 of Refl -> True)
+        shiftOk =
+            (case Thin.shiftVarLt two one (LESucc (LESucc LEZero)) of Refl -> True)
+                && (case Thin.shiftVarGe one two (LESucc LEZero) of Refl -> True)
+                && (case Thin.shiftVarShiftVar one two three (LESucc LEZero) of Refl -> True)
+                && (case Thin.thickEq two of Refl -> True)
+                && (case Thin.thickShiftVar one two of Refl -> True)
+                && (case Thin.shiftVarThick one three two Refl of Refl -> True)
+        f0 :: Fin (Succ (Succ (Succ Zero)))
+        f0 = FZ
+        f1 :: Fin (Succ (Succ (Succ Zero)))
+        f1 = FS FZ
+        f2 :: Fin (Succ (Succ (Succ Zero)))
+        f2 = FS (FS FZ)
+        finOk =
+            (case Thin.finToNatShift f1 (FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
+                && (case Thin.finToNatShift f1 (FS FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
+                && (case Thin.thickFinView f1 f1 of Thin.ThickEq -> True; _ -> False)
+                && (case Thin.thickFinView f1 f2 of Thin.ThickNeq j Refl -> j == (FS FZ :: Fin (Succ (Succ Zero))); _ -> False)
+                && (case Thin.thickFinView f1 f0 of Thin.ThickNeq j Refl -> j == (FZ :: Fin (Succ (Succ Zero))); _ -> False)
+                && Thin.thickFin f1 f1 == Nothing
+                && Thin.thickFin f1 f2 == Just (FS FZ :: Fin (Succ (Succ Zero)))
+                && Thin.thickFin f1 f0 == Just (FZ :: Fin (Succ (Succ Zero)))
+        th1 :: Thin.Thin (Succ (Succ Zero)) (Succ (Succ (Succ Zero)))
+        th1 = Thin.TDrop (Thin.TKeep (Thin.TKeep Thin.TNil))
+        th2 :: Thin.Thin (Succ Zero) (Succ (Succ Zero))
+        th2 = Thin.TKeep (Thin.TDrop Thin.TNil)
+        th3 :: Thin.Thin (Succ Zero) (Succ Zero)
+        th3 = Thin.idThin one
+        thinOk =
+            Thin.thinFin (Thin.compThin (Thin.compThin th1 th2) th3) (FZ :: Fin (Succ Zero))
+                == Thin.thinFin (Thin.compThin th1 (Thin.compThin th2 th3)) (FZ :: Fin (Succ Zero))
+                && Thin.thinFin (Thin.compThin th1 th2) (FZ :: Fin (Succ Zero))
+                    == Thin.thinFin th1 (Thin.thinFin th2 (FZ :: Fin (Succ Zero)))
+                && (case Thin.thinFin (Thin.cofaceThin two f1) (FS FZ :: Fin (Succ (Succ Zero))) of FS (FS FZ) -> True; _ -> False)
+     in decOk && lenOk && uniqOk && shiftOk && finOk && thinOk
+
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning
         then pure ()
         else fail "dependent-math test suite failed"
