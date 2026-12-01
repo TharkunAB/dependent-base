@@ -13,6 +13,7 @@ random access via 'Fin'.
 module Data.Sequence.Dependent (
     -- * Size witnesses and measured elements
     SNat (..),
+    natToSNat,
     sNatToNat,
     sPlus,
     Measured (..),
@@ -28,6 +29,12 @@ module Data.Sequence.Dependent (
     lengthSeq,
     consSeq,
     snocSeq,
+    appendSeq,
+    reverseSeq,
+    splitAtSeq,
+    splitAtSeqNat,
+    takeSeq,
+    dropSeq,
     SeqViewL (..),
     SeqViewR (..),
     viewLSeq,
@@ -67,6 +74,11 @@ data SNat (n :: Nat) where
     SZero :: SNat Zero
     SSucc :: forall {n :: Nat}. SNat n -> SNat (Succ n)
 
+-- | Convert a runtime Peano 'Nat' to a structural size witness 'SNat'.
+natToSNat :: foreach (n :: Nat) -> SNat n
+natToSNat Zero = SZero
+natToSNat (Succ n) = SSucc (natToSNat n)
+
 -- | Convert a size witness 'SNat' to a runtime 'Nat'.
 sNatToNat :: forall {n :: Nat}. SNat n -> Nat
 sNatToNat SZero = Zero
@@ -84,6 +96,10 @@ sPlusZero (SSucc m) = cong Succ (sPlusZero m)
 sPlusSucc :: forall {m :: Nat} {n :: Nat}. SNat m -> SNat n -> plus m (Succ n) :~: Succ (plus m n)
 sPlusSucc SZero _ = Refl
 sPlusSucc (SSucc m) n = cong Succ (sPlusSucc m n)
+
+sPlusComm :: forall {m :: Nat} {n :: Nat}. SNat m -> SNat n -> plus m n :~: plus n m
+sPlusComm SZero n = sym (sPlusZero n)
+sPlusComm (SSucc m) n = trans (cong Succ (sPlusComm m n)) (sym (sPlusSucc n m))
 
 sPlusAssoc ::
     forall {a :: Nat} {b :: Nat} {c :: Nat}.
@@ -141,6 +157,14 @@ data Node (f :: Nat -> Type) (n :: Nat) where
         f b ->
         f c ->
         Node f (plus a (plus b c))
+
+node2 ::
+    forall {f :: Nat -> Type} {a :: Nat} {b :: Nat}.
+    (Measured f) =>
+    f a ->
+    f b ->
+    Node f (plus a b)
+node2 x y = Node2 (sPlus (measure x) (measure y)) x y
 
 node3 ::
     forall {f :: Nat -> Type} {a :: Nat} {b :: Nat} {c :: Nat}.
@@ -297,6 +321,285 @@ snocFT (Deep _ pr m sf) a =
                                 (congPlusR sa (congPlusL spr (congPlusL sm eqNode)))
                             )
                  in castFT eqFin (deep pr (snocFT m n3) (Two e a))
+
+-- | Size-indexed list of middle elements carried during O(log(min(m, n))) concatenation.
+data MidList (f :: Nat -> Type) (n :: Nat) where
+    MNil :: MidList f Zero
+    MCons :: forall {f :: Nat -> Type} {a :: Nat} {b :: Nat}. f a -> MidList f b -> MidList f (plus a b)
+
+instance (Measured f) => Measured (MidList f) where
+    measure MNil = SZero
+    measure (MCons x xs) = sPlus (measure x) (measure xs)
+
+castMid :: forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}. m :~: n -> MidList f m -> MidList f n
+castMid Refl xs = xs
+
+catMid ::
+    forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}.
+    (Measured f) =>
+    MidList f m ->
+    MidList f n ->
+    MidList f (plus m n)
+catMid MNil ys = ys
+catMid (MCons x xs) ys =
+    castMid (sym (sPlusAssoc (measure x) (measure xs) (measure ys))) (MCons x (catMid xs ys))
+
+prependMid ::
+    forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}.
+    (Measured f) =>
+    MidList f m ->
+    FingerTree f n ->
+    FingerTree f (plus m n)
+prependMid MNil t = t
+prependMid (MCons x xs) t =
+    castFT (sym (sPlusAssoc (measure x) (measure xs) (measure t))) (consFT x (prependMid xs t))
+
+appendMid ::
+    forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}.
+    (Measured f) =>
+    FingerTree f m ->
+    MidList f n ->
+    FingerTree f (plus m n)
+appendMid t MNil = castFT (sym (sPlusZero (measure t))) t
+appendMid t (MCons x xs) =
+    castFT (sPlusAssoc (measure t) (measure x) (measure xs)) (appendMid (snocFT t x) xs)
+
+-- | Group a non-empty list of at least two elements into 2-3 'Node's while preserving exact total size.
+nodesMid ::
+    forall {f :: Nat -> Type} {a :: Nat} {b :: Nat} {r :: Nat}.
+    (Measured f) =>
+    f a ->
+    f b ->
+    MidList f r ->
+    MidList (Node f) (plus a (plus b r))
+nodesMid a b MNil =
+    castMid
+        (trans (sPlusZero (sPlus (measure a) (measure b))) (congPlusL (measure a) (sym (sPlusZero (measure b)))))
+        (MCons (node2 a b) MNil)
+nodesMid a b (MCons c MNil) =
+    castMid
+        ( trans
+            (sPlusZero (sPlus (measure a) (sPlus (measure b) (measure c))))
+            (congPlusL (measure a) (congPlusL (measure b) (sym (sPlusZero (measure c)))))
+        )
+        (MCons (node3 a b c) MNil)
+nodesMid a b (MCons c (MCons d MNil)) =
+    let n1 = node2 a b
+        n2 = node2 c d
+        eq1 = congPlusL (measure n1) (sPlusZero (measure n2))
+        eq2 = sPlusAssoc (measure a) (measure b) (sPlus (measure c) (measure d))
+        eq3 = congPlusL (measure a) (congPlusL (measure b) (congPlusL (measure c) (sym (sPlusZero (measure d)))))
+     in castMid (trans eq1 (trans eq2 eq3)) (MCons n1 (MCons n2 MNil))
+nodesMid a b (MCons c (MCons d (MCons e rest))) =
+    let n3 = node3 a b c
+        sRest = sPlus (measure d) (sPlus (measure e) (measure rest))
+        eq1 = sPlusAssoc (measure a) (sPlus (measure b) (measure c)) sRest
+        eq2 = congPlusL (measure a) (sPlusAssoc (measure b) (measure c) sRest)
+     in castMid (trans eq1 eq2) (MCons n3 (nodesMid d e rest))
+
+-- | Non-empty middle element buffer (at least 1 element).
+data Mid1 (f :: Nat -> Type) (n :: Nat) where
+    MkMid1 :: forall {f :: Nat -> Type} {a :: Nat} {b :: Nat}. f a -> MidList f b -> Mid1 f (plus a b)
+
+digitToMid1 :: forall {f :: Nat -> Type} {n :: Nat}. (Measured f) => Digit f n -> Mid1 f n
+digitToMid1 (One a) = case sPlusZero (measure a) of
+    Refl -> MkMid1 a MNil
+digitToMid1 (Two a b) = case sPlusZero (measure b) of
+    Refl -> MkMid1 a (MCons b MNil)
+digitToMid1 (Three a b c) = case sPlusZero (measure c) of
+    Refl -> MkMid1 a (MCons b (MCons c MNil))
+digitToMid1 (Four a b c d) = case sPlusZero (measure d) of
+    Refl -> MkMid1 a (MCons b (MCons c (MCons d MNil)))
+
+catMidToMid1 ::
+    forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}.
+    (Measured f) =>
+    MidList f m ->
+    Mid1 f n ->
+    Mid1 f (plus m n)
+catMidToMid1 MNil ys = ys
+catMidToMid1 (MCons x xs) (MkMid1 y ys) =
+    case sPlusAssoc (measure x) (measure xs) (sPlus (measure y) (measure ys)) of
+        Refl -> MkMid1 x (catMid xs (MCons y ys))
+
+-- | Build the middle 2-3 node buffer from @sf1 ++ ts ++ pr2@ (statically >= 2 elements).
+mergeMiddle ::
+    forall {f :: Nat -> Type} {a :: Nat} {b :: Nat} {c :: Nat}.
+    (Measured f) =>
+    Digit f a ->
+    MidList f b ->
+    Digit f c ->
+    MidList (Node f) (plus a (plus b c))
+mergeMiddle sf1 ts pr2 = case digitToMid1 sf1 of
+    MkMid1 x xs -> case catMidToMid1 xs (catMidToMid1 ts (digitToMid1 pr2)) of
+        MkMid1 y rest ->
+            castMid
+                (sym (sPlusAssoc (measure x) (measure xs) (sPlus (measure ts) (measure pr2))))
+                (nodesMid x y rest)
+
+-- | Associativity transport for the 'Deep'-'Deep' case of 'app3'.
+app3DeepEq ::
+    forall {p1 :: Nat} {m1 :: Nat} {s1 :: Nat} {t :: Nat} {p2 :: Nat} {m2 :: Nat} {s2 :: Nat}.
+    SNat p1 ->
+    SNat m1 ->
+    SNat s1 ->
+    SNat t ->
+    SNat p2 ->
+    SNat m2 ->
+    SNat s2 ->
+    plus p1 (plus (plus m1 (plus (plus s1 (plus t p2)) m2)) s2)
+        :~: plus (plus p1 (plus m1 s1)) (plus t (plus p2 (plus m2 s2)))
+app3DeepEq sp1 sm1 ss1 st sp2 sm2 ss2 =
+    let smid = sPlus ss1 (sPlus st sp2)
+        sr2 = sPlus sp2 (sPlus sm2 ss2)
+        str2 = sPlus st sr2
+        eq3 = sPlusAssoc sm1 (sPlus smid sm2) ss2
+        eq4 = congPlusL sm1 (sPlusAssoc smid sm2 ss2)
+        eq5 = congPlusL sm1 (sPlusAssoc ss1 (sPlus st sp2) (sPlus sm2 ss2))
+        eq6 = congPlusL sm1 (congPlusL ss1 (sPlusAssoc st sp2 (sPlus sm2 ss2)))
+        eq7 = sym (sPlusAssoc sm1 ss1 str2)
+        eqMid = trans eq3 (trans eq4 (trans eq5 (trans eq6 eq7)))
+     in trans
+            (congPlusL sp1 eqMid)
+            (sym (sPlusAssoc sp1 (sPlus sm1 ss1) str2))
+
+-- | Hinze-Paterson O(log(min(l, r))) three-way finger-tree concatenation.
+app3 ::
+    forall {f :: Nat -> Type} {l :: Nat} {m :: Nat} {r :: Nat}.
+    (Measured f) =>
+    FingerTree f l ->
+    MidList f m ->
+    FingerTree f r ->
+    FingerTree f (plus l (plus m r))
+app3 Empty ts xs = prependMid ts xs
+app3 xs ts Empty =
+    castFT
+        (congPlusL (measure xs) (sym (sPlusZero (measure ts))))
+        (appendMid xs ts)
+app3 (Single x) ts xs = consFT x (prependMid ts xs)
+app3 xs ts (Single x) =
+    castFT
+        (sPlusAssoc (measure xs) (measure ts) (measure x))
+        (snocFT (appendMid xs ts) x)
+app3 (Deep _ pr1 m1 sf1) ts (Deep _ pr2 m2 sf2) =
+    let midNodes = mergeMiddle sf1 ts pr2
+        mMerged = app3 m1 midNodes m2
+        eq =
+            app3DeepEq
+                (measure pr1)
+                (measure m1)
+                (measure sf1)
+                (measure ts)
+                (measure pr2)
+                (measure m2)
+                (measure sf2)
+     in castFT eq (deep pr1 mMerged sf2)
+
+castNode :: forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}. m :~: n -> Node f m -> Node f n
+castNode Refl x = x
+
+castDigit :: forall {f :: Nat -> Type} {m :: Nat} {n :: Nat}. m :~: n -> Digit f m -> Digit f n
+castDigit Refl x = x
+
+rev3Eq ::
+    forall {a :: Nat} {b :: Nat} {c :: Nat}.
+    SNat a ->
+    SNat b ->
+    SNat c ->
+    plus c (plus b a) :~: plus a (plus b c)
+rev3Eq sa sb sc =
+    trans
+        (sPlusComm sc (sPlus sb sa))
+        ( trans
+            (congPlusR sc (sPlusComm sb sa))
+            (sPlusAssoc sa sb sc)
+        )
+
+rev4Eq ::
+    forall {a :: Nat} {b :: Nat} {c :: Nat} {d :: Nat}.
+    SNat a ->
+    SNat b ->
+    SNat c ->
+    SNat d ->
+    plus d (plus c (plus b a)) :~: plus a (plus b (plus c d))
+rev4Eq sa sb sc sd =
+    trans
+        (sPlusComm sd (sPlus sc (sPlus sb sa)))
+        ( trans
+            (congPlusR sd (rev3Eq sa sb sc))
+            ( trans
+                (sPlusAssoc sa (sPlus sb sc) sd)
+                (congPlusL sa (sPlusAssoc sb sc sd))
+            )
+        )
+
+revNode ::
+    forall {f :: Nat -> Type} {n :: Nat}.
+    (Measured f) =>
+    (forall {k :: Nat}. f k -> f k) ->
+    Node f n ->
+    Node f n
+revNode rev (Node2 _ a b) =
+    castNode (sPlusComm (measure b) (measure a)) (node2 (rev b) (rev a))
+revNode rev (Node3 _ a b c) =
+    castNode (rev3Eq (measure a) (measure b) (measure c)) (node3 (rev c) (rev b) (rev a))
+
+revDigit ::
+    forall {f :: Nat -> Type} {n :: Nat}.
+    (Measured f) =>
+    (forall {k :: Nat}. f k -> f k) ->
+    Digit f n ->
+    Digit f n
+revDigit rev (One a) = One (rev a)
+revDigit rev (Two a b) = castDigit (sPlusComm (measure b) (measure a)) (Two (rev b) (rev a))
+revDigit rev (Three a b c) =
+    castDigit (rev3Eq (measure a) (measure b) (measure c)) (Three (rev c) (rev b) (rev a))
+revDigit rev (Four a b c d) =
+    castDigit
+        (rev4Eq (measure a) (measure b) (measure c) (measure d))
+        (Four (rev d) (rev c) (rev b) (rev a))
+
+revFT ::
+    forall {f :: Nat -> Type} {n :: Nat}.
+    (Measured f) =>
+    (forall {k :: Nat}. f k -> f k) ->
+    FingerTree f n ->
+    FingerTree f n
+revFT _ Empty = Empty
+revFT rev (Single x) = Single (rev x)
+revFT rev (Deep _ pr m sf) =
+    castFT
+        (rev3Eq (measure pr) (measure m) (measure sf))
+        (deep (revDigit rev sf) (revFT (revNode rev) m) (revDigit rev pr))
+
+-- | Concatenate two size-indexed sequences in O(log(min(m, n))) time.
+appendSeq :: forall {m :: Nat} {n :: Nat} {a}. Seq m a -> Seq n a -> Seq (plus m n) a
+appendSeq xs ys = app3 xs MNil ys
+
+-- | Reverse a size-indexed sequence while preserving its exact length @n@.
+reverseSeq :: forall {n :: Nat} {a}. Seq n a -> Seq n a
+reverseSeq = revFT (\x -> x)
+
+-- | Split a sequence of size @plus m n@ into a prefix of size @m@ and suffix of size @n@.
+splitAtSeq :: forall {m :: Nat} {n :: Nat} {a}. SNat m -> Seq (plus m n) a -> (Seq m a, Seq n a)
+splitAtSeq SZero s = (Empty, s)
+splitAtSeq (SSucc m') s = case viewLSeq s of
+    SeqConsL x rest -> case splitAtSeq m' rest of
+        (l, r) -> (consSeq x l, r)
+
+-- | Split a sequence at a runtime Peano index @m@.
+splitAtSeqNat :: forall {n :: Nat} {a}. foreach (m :: Nat) -> Seq (plus m n) a -> (Seq m a, Seq n a)
+splitAtSeqNat m s = splitAtSeq (natToSNat m) s
+
+-- | Take the first @m@ elements of a sequence of size @plus m n@.
+takeSeq :: forall {n :: Nat} {a}. foreach (m :: Nat) -> Seq (plus m n) a -> Seq m a
+takeSeq m s = case splitAtSeqNat m s :: (Seq m a, Seq n a) of
+    (l, _) -> l
+
+-- | Drop the first @m@ elements of a sequence of size @plus m n@.
+dropSeq :: forall {n :: Nat} {a}. foreach (m :: Nat) -> Seq (plus m n) a -> Seq n a
+dropSeq m s = case splitAtSeqNat m s :: (Seq m a, Seq n a) of
+    (_, r) -> r
 
 -- | Left view of a generic 'FingerTree'.
 data ViewL (f :: Nat -> Type) (n :: Nat) where

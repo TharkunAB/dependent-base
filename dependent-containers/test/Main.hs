@@ -285,6 +285,20 @@ main = do
         (Seq.headSeq (Seq.mapSeq (plus 10) seq10) == 11 && Seq.lastSeq (Seq.mapSeq (plus 10) seq10) == 20)
     case Seq.toVecSeq seq10 of
         _ -> pure ()
+    let seqApp = Seq.appendSeq seq10 (Seq.reverseSeq seq10)
+    assertBool "seq append length" (Seq.lengthSeq seqApp == 20)
+    assertBool
+        "seq append + reverse toList"
+        ( Seq.toListSeq seqApp
+            == (1 : 2 : 3 : 4 : 5 : 6 : 7 : 8 : 9 : 10 : 10 : 9 : 8 : 7 : 6 : 5 : 4 : 3 : 2 : 1 : [])
+        )
+    case Seq.splitAtSeqNat (4 :: Nat) seq10 of
+        (seqPre, seqSuf) -> do
+            assertBool "seq splitAt prefix" (Seq.toListSeq seqPre == (1 : 2 : 3 : 4 : []))
+            assertBool "seq splitAt suffix" (Seq.toListSeq seqSuf == (5 : 6 : 7 : 8 : 9 : 10 : []))
+            assertBool "seq append round-trip" (Seq.toListSeq (Seq.appendSeq seqPre seqSuf) == Seq.toListSeq seq10)
+    assertBool "seq takeSeq" (Seq.toListSeq (Seq.takeSeq (3 :: Nat) seq10) == (1 : 2 : 3 : []))
+    assertBool "seq dropSeq" (Seq.toListSeq (Seq.dropSeq (7 :: Nat) seq10) == (8 : 9 : 10 : []))
 
     -- Exercise Red-Black balanced map (ascending, descending, and zigzag insertions)
     let rbAsc =
