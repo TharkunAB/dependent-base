@@ -14,6 +14,7 @@ where
 import Prelude (Char)
 
 {-# NOINLINE toSimpleUpperCase #-}
+-- | Convert a Unicode character to its simple uppercase mapping (Unicode 17.0.0).
 toSimpleUpperCase :: Char -> Char
 toSimpleUpperCase = \case
   '\x61' -> '\x41'

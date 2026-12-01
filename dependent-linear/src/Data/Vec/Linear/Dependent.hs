@@ -5,7 +5,7 @@
 
 {- | Length-indexed linear vectors ('LVec') combining @-XDependentTypes@
 (compile-time Peano length tracking and total 'Fin' indexing) with
-@linear-base@ ('Consumable', 'Dupable', 'Movable', linear 'Functor', 'Ur',
+@linear-base@ ('Consumable', 'Dupable', 'Movable', linear 'Data.Functor.Linear.Functor', t'Ur',
 and standard linear pairs @(,)@).
 -}
 module Data.Vec.Linear.Dependent (
@@ -163,7 +163,7 @@ lSplitAtVec Zero = \xs -> (LVNil, xs)
 lSplitAtVec (Succ k) = \(LVCons x xs) -> case lSplitAtVec @a k xs of
     (pre, suf) -> (LVCons x pre, suf)
 
--- | Lift an ordinary length-indexed 'Vec' into a linear vector of 'Ur' boxes.
+-- | Lift an ordinary length-indexed 'Vec' into a linear vector of t'Ur' boxes.
 fromVecLVec :: Vec a n -> LVec n (Ur a)
 fromVecLVec VNil = LVNil
 fromVecLVec (VCons x xs) = LVCons (Ur x) (fromVecLVec xs)

@@ -14,6 +14,7 @@ where
 import Prelude (Char)
 
 {-# NOINLINE toSimpleLowerCase #-}
+-- | Convert a Unicode character to its simple lowercase mapping (Unicode 17.0.0).
 toSimpleLowerCase :: Char -> Char
 toSimpleLowerCase = \case
   '\x41' -> '\x61'

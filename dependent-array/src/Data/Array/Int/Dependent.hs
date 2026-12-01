@@ -4,8 +4,8 @@
 {-# LANGUAGE MagicHash #-}
 
 {- | Length-indexed unboxed 'Int' arrays ('IntArray') and linear mutable
-unboxed 'Int' arrays ('MIntArray') backed by 'ByteArray#' and
-'MutableByteArray#', combining @-XDependentTypes@ bounds safety with
+unboxed 'Int' arrays ('MIntArray') backed by @ByteArray#@ and
+@MutableByteArray#@, combining @-XDependentTypes@ bounds safety with
 @-XLinearTypes@ in-place updates and zero-copy safe freezing.
 -}
 module Data.Array.Int.Dependent (

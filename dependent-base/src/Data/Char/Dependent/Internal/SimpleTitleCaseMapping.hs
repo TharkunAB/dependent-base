@@ -14,6 +14,7 @@ where
 import Prelude (Char)
 
 {-# NOINLINE toSimpleTitleCase #-}
+-- | Convert a Unicode character to its simple titlecase mapping (Unicode 17.0.0).
 toSimpleTitleCase :: Char -> Char
 toSimpleTitleCase = \case
   '\x61' -> '\x41'

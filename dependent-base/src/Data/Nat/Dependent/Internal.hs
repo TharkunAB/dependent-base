@@ -3,7 +3,7 @@
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -fwrite-source-equations -fno-cse #-}
 
-{- | Canonical Peano natural numbers ('Nat'), numeral conversion instances, and
+{- | Canonical Peano natural numbers ('Data.Nat.Dependent.Internal.Nat'), numeral conversion instances, and
 certified total arithmetic operations.
 -}
 module Data.Nat.Dependent.Internal (
@@ -39,7 +39,7 @@ plus :: Nat -> Nat -> Nat
 plus Zero n = n
 plus (Succ m) n = Succ (plus m n)
 
-{- | Convert a type-level 'TN.Nat' literal into a Peano 'Nat'.
+{- | Convert a type-level 'TN.Nat' literal into a Peano 'Data.Nat.Dependent.Internal.Nat'.
 See Note [Peano numeral literals].
 -}
 type family ToPeano (n :: TN.Nat) :: Nat where

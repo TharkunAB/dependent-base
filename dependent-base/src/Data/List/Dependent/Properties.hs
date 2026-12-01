@@ -47,7 +47,7 @@ import Data.Type.Equality.Dependent (cong, sym, trans, (:~:) (Refl))
 import GHC.Internal.List qualified as List
 import Prelude (id (..))
 
--- | Congruence in the tail of '(:)' at a fixed head element.
+-- | Congruence in the tail of @(:)@ at a fixed head element.
 consCong ::
     forall {a}.
     foreach (x :: a) ->

@@ -5,7 +5,7 @@
 {-# LANGUAGE ListTuplePuns #-}
 
 {- | Constructive decidability ('Dec'), Boolean reflection ('Reflects'),
-propositional negation ('Not'), logical equivalence ('Iff'), and certified
+propositional negation ('Not'), logical equivalence t'Iff', and certified
 decidable equality ('DecEq').
 -}
 module Data.Decision (
@@ -142,7 +142,7 @@ decIff dp dq = case decAnd (decImp dp dq) (decImp dq dp) of
     Yes (f, g) -> Yes (Iff f g)
     No notBoth -> No (\(Iff f g) -> notBoth (f, g))
 
--- | Transport decidability across a logical equivalence 'Iff'.
+-- | Transport decidability across a logical equivalence t'Iff'.
 decMap :: forall p q. Iff p q -> Dec p -> Dec q
 decMap (Iff to _) (Yes p) = Yes (to p)
 decMap (Iff _ from) (No notP) = No (\q -> notP (from q))

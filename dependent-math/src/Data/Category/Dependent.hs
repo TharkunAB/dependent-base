@@ -122,7 +122,7 @@ laws are packed as data bundles with erased function quantifiers so callers
 avoid runtime overhead for proof-only morphism arguments.
 -}
 
--- | Pointwise propositional equality of two functions (no 'FunExt' axiom).
+-- | Pointwise propositional equality of two functions (no 'Data.Iso.Dependent.FunExt' axiom).
 type PointwiseEq :: forall a {b}. (a %U -> b) -> (a %U -> b) -> Type
 type PointwiseEq @a f g = foreach (x :: a) -> f x :~: g x
 

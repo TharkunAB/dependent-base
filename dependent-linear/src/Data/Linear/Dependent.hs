@@ -5,7 +5,7 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 
 {- | Bridge between @dependent-base@ and @linear-base@: re-exports
-@linear-base@'s 'Ur', 'Consumable', 'Dupable', 'Movable', and linear tuple
+@linear-base@'s t'Ur', 'Consumable', 'Dupable', 'Movable', and linear tuple
 combinators, and supplies @linear-base@ resource instances for @dependent-base@
 indexed types ('Nat', 'Fin', 'LE', '(:~:)', 'Vec').
 -}
@@ -56,7 +56,7 @@ without external dependencies. Package @dependent-linear@ depends on both
 'LE', '(:~:)', 'Vec') here.
 -}
 
--- | Map an unrestricted function over the payload of a linear 'Ur' box (alias for 'lift').
+-- | Map an unrestricted function over the payload of a linear t'Ur' box (alias for 'lift').
 mapUr :: (a -> b) -> Ur a %1 -> Ur b
 mapUr = lift
 

@@ -6,13 +6,13 @@
 {-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Certified type isomorphisms ('Iso'), embeddings ('Embed'), logical
-equivalences ('Iff'), structural congruences, and type-semiring bijections.
+equivalences t'Iff', structural congruences, and type-semiring bijections.
 -}
 module Data.Iso.Dependent (
     -- * Function extensionality hypothesis
     FunExt,
 
-    -- * Logical equivalence ('Iff')
+    -- * Logical equivalence t'Iff'
     Iff (..),
     iffRefl,
     iffSym,
@@ -125,17 +125,17 @@ iffSym (Iff f g) = Iff g f
 iffTrans :: forall a b c. Iff a b -> Iff b c -> Iff a c
 iffTrans (Iff f1 g1) (Iff f2 g2) = Iff (f2 . f1) (g1 . g2)
 
--- | Congruence of product types under 'Iff'.
+-- | Congruence of product types under t'Iff'.
 iffCongPair :: forall a a' b b'. Iff a a' -> Iff b b' -> Iff (a, b) (a', b')
 iffCongPair (Iff fa ga) (Iff fb gb) = Iff (bimapPair fa fb) (bimapPair ga gb)
 
--- | Congruence of sum types under 'Iff'.
+-- | Congruence of sum types under t'Iff'.
 iffCongEither ::
     forall a a' b b'.
     Iff a a' -> Iff b b' -> Iff (Either a b) (Either a' b')
 iffCongEither (Iff fa ga) (Iff fb gb) = Iff (bimapEither fa fb) (bimapEither ga gb)
 
--- | Congruence of function types under 'Iff' (contravariant in the domain).
+-- | Congruence of function types under t'Iff' (contravariant in the domain).
 iffCongArr :: forall a a' b b'. Iff a a' -> Iff b b' -> Iff (a -> b) (a' -> b')
 iffCongArr (Iff fa ga) (Iff fb gb) = Iff (\h -> fb . h . ga) (\h -> gb . h . fa)
 
@@ -160,7 +160,7 @@ embedTrans :: forall a b c. Embed a b -> Embed b c -> Embed a c
 embedTrans (MkEmbed f g gf) (MkEmbed h k kh) =
     MkEmbed @a @c (h . f) (g . k) (composeLeft f g h k gf kh)
 
--- | Forget the left-inverse proof of an 'Embed' to obtain an 'Iff'.
+-- | Forget the left-inverse proof of an 'Embed' to obtain an t'Iff'.
 embedImpliesIff :: forall a b. Embed a b -> Iff a b
 embedImpliesIff (MkEmbed to from _) = Iff to from
 

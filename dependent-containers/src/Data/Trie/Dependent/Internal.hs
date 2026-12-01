@@ -148,7 +148,7 @@ pruneTrie (MkTrie mv children) = MkTrie mv (pruneChildren children)
             MkTrie Nothing [] -> pruneChildren rest
             child' -> (k0, child') : pruneChildren rest
 
--- | Map a function over a 'Maybe' value (certified for 'lookupTrieMap').
+-- | Map a function over a 'Maybe' value (certified for 'Data.Trie.Dependent.lookupTrieMap').
 mapMaybeTrie :: (a -> b) -> Maybe a -> Maybe b
 mapMaybeTrie _ Nothing = Nothing
 mapMaybeTrie f (Just x) = Just (f x)

@@ -3,7 +3,7 @@
 {-# LANGUAGE PatternSynonyms #-}
 
 {- | Erased existential packages ('Pack'), constraint pairing ('/\'), witness
-tokens ('Witness'), and elimination combinators.
+tokens t'Witness', and elimination combinators.
 -}
 module Data.Exists.Dependent (
     pattern Pack,

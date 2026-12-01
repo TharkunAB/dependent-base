@@ -4,7 +4,7 @@
 
 {- | Domain-indexed linear mutable disjoint-set (union-find) structures
 ('DisjointSet') backed by unboxed 'MutableByteArray#' parent and rank
-arrays, combining @-XDependentTypes@ (statically bounded 'Fin'/'Ix' indices
+arrays, combining @-XDependentTypes@ (statically bounded 'Data.Fin.Dependent.Fin'/'Ix' indices
 with zero runtime bounds checks) with @-XLinearTypes@ (exclusive in-place
 path halving, union-by-rank, and O(1) connected-component tracking).
 -}

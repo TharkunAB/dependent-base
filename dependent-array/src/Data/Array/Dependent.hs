@@ -199,7 +199,7 @@ reverseArray (UnsafeMkArray src#) =
                          in go 0# s1
         )
 
--- | Functional single-slot update of an immutable array via linear 'thaw' and zero-copy 'freeze'.
+-- | Functional single-slot update of an immutable array via linear 'Data.Array.Mutable.Linear.Dependent.thaw' and zero-copy 'Data.Array.Mutable.Linear.Dependent.freeze'.
 updateArray :: forall {n :: Nat} {a}. Fin n -> a -> Array n a -> Array n a
 updateArray i val arr =
     thawArray arr (\marr -> freezeMArray (writeMArrayIx (finToIx i) val marr))
