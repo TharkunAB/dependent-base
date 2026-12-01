@@ -10,6 +10,7 @@ import Data.Bool.Dependent (Bool (..), not (..), (&&))
 import Data.Decision (Dec (..), DecEq (..))
 import Data.Fin.Dependent (Fin (..))
 import Data.Function.Dependent ((.))
+import Data.Graph.Dependent qualified as Graph
 import Data.Heap.Dependent qualified as Heap
 import Data.IntMap.Dependent qualified as IM
 import Data.IntSet.Dependent qualified as IS
@@ -59,6 +60,7 @@ import Data.Tree.Dependent (
  )
 import Data.Tree.RedBlack.Dependent qualified as RB
 import Data.Type.Equality.Dependent ((:~:) (Refl))
+import Data.Vec.Dependent (lookupVec)
 import Prelude (IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
@@ -440,5 +442,55 @@ main = do
     case Heap.heapSort compareNat natIsTotalOrder ((5 :: Nat) : 1 : 4 : 1 : 3 : 2 : 0 : []) of
         Pair sortedXs _ ->
             assertBool "heapSort sorted result" (sortedXs == (0 : 1 : 1 : 2 : 3 : 4 : 5 : []))
+
+    -- Exercise vertex-count-indexed Graph, verified Path witnesses, constructive BFS, and Kahn topological sort
+    let v0, v1, v2, v3, v4 :: Fin (5 :: Nat)
+        v0 = FZ
+        v1 = FS FZ
+        v2 = FS (FS FZ)
+        v3 = FS (FS (FS FZ))
+        v4 = FS (FS (FS (FS FZ)))
+        dag5 :: Graph.Graph (5 :: Nat)
+        dag5 =
+            Graph.fromEdgesGraph
+                (5 :: Nat)
+                ((v0, v1) : (v0, v2) : (v1, v3) : (v2, v3) : (v3, v4) : (v0, v3) : [])
+    assertBool "graph outDegree v0" (Graph.outDegreeGraph v0 dag5 == 3)
+    assertBool "graph inDegree v3" (lookupVec v3 (Graph.inDegreesGraph (5 :: Nat) dag5) == 3)
+    assertBool "graph inDegree v0" (lookupVec v0 (Graph.inDegreesGraph (5 :: Nat) dag5) == 0)
+    -- Constructive BFS finds shortest verified Path from v0 to v4 (length 2 via shortcut v0 -> v3 -> v4)
+    case Graph.findPathGraph (5 :: Nat) dag5 v0 v4 of
+        Just p04 -> do
+            assertBool "graph shortest path length" (Graph.pathLength p04 == 2)
+            assertBool "graph shortest path vertices" (Graph.pathVertices v0 p04 == (v0 : v3 : v4 : []))
+            let pSelf :: Graph.Path dag5 v4 v4
+                pSelf = Graph.PathNil
+                pApp = Graph.pathAppend p04 pSelf
+            assertBool "graph pathAppend length" (Graph.pathLength pApp == 2)
+        Nothing -> error "expected verified path v0 -> v4"
+    case Graph.findPathGraph (5 :: Nat) dag5 v4 v0 of
+        Nothing -> pure ()
+        Just _ -> error "expected no path v4 -> v0 in DAG"
+    -- Reversing the DAG makes v0 reachable from v4 with a verified path of length 2
+    let revDag5 :: Graph.Graph (5 :: Nat)
+        revDag5 = Graph.reverseGraph (5 :: Nat) dag5
+    case Graph.findPathGraph (5 :: Nat) revDag5 v4 v0 of
+        Just p40 -> assertBool "graph reversed path length" (Graph.pathLength p40 == 2)
+        Nothing -> error "expected verified path v4 -> v0 in reversed DAG"
+    let reach1 = Graph.reachableGraph (5 :: Nat) dag5 v1
+    assertBool "graph reach1 v1" (lookupVec v1 reach1)
+    assertBool "graph reach1 v3" (lookupVec v3 reach1)
+    assertBool "graph reach1 v4" (lookupVec v4 reach1)
+    assertBool "graph reach1 not v2" (not (lookupVec v2 reach1))
+    assertBool "graph dag5 acyclic" (not (Graph.hasCycleGraph (5 :: Nat) dag5))
+    case Graph.topSortGraph (5 :: Nat) dag5 of
+        Just order -> assertBool "graph dag5 valid topSort" (Graph.isValidTopOrder (5 :: Nat) dag5 order)
+        Nothing -> error "expected valid topological sort for DAG"
+    let cyc5 :: Graph.Graph (5 :: Nat)
+        cyc5 = Graph.addEdgeGraph v4 v1 dag5
+    assertBool "graph cyc5 hasCycle" (Graph.hasCycleGraph (5 :: Nat) cyc5)
+    case Graph.topSortGraph (5 :: Nat) cyc5 of
+        Nothing -> pure ()
+        Just _ -> error "expected topSortGraph Nothing on cyclic graph"
 
     putStrLn "dependent-containers-laws: ok"
