@@ -10,6 +10,7 @@ import Data.Bool.Dependent (Bool (..), not (..), (&&))
 import Data.Decision (Dec (..), DecEq (..))
 import Data.Fin.Dependent (Fin (..))
 import Data.Function.Dependent ((.))
+import Data.Heap.Dependent qualified as Heap
 import Data.IntMap.Dependent qualified as IM
 import Data.IntSet.Dependent qualified as IS
 import Data.List.Dependent (size)
@@ -419,5 +420,25 @@ main = do
     assertBool "intSet union" (IS.toAscList (IS.union is1 is2) == (negate 2 : 0 : 5 : 7 : 100 : []))
     assertBool "intSet inter" (IS.toAscList (IS.intersection is1 is2) == (0 : 100 : []))
     assertBool "intSet diff" (IS.toAscList (IS.difference is1 is2) == (negate 2 : 5 : []))
+
+    -- Exercise intrinsically verified Leftist MinHeap (zero-bit proofs, O(1) findMin, O(log n) merge/deleteMin, verified heapSort)
+    let h1 = Heap.fromListHeap compareNat natIsTotalOrder ((7 :: Nat) : 2 : 9 : 2 : 5 : 1 : 8 : 3 : [])
+        h2 = Heap.fromListHeap compareNat natIsTotalOrder ((6 :: Nat) : 0 : 4 : [])
+        hAll = Heap.mergeHeap compareNat natIsTotalOrder h1 h2
+    assertBool "heap not null" (not (Heap.nullHeap hAll))
+    assertBool "heap size" (Heap.sizeHeap hAll == 11)
+    assertBool "heap findMin" (Heap.findMin hAll == Just 0)
+    assertBool
+        "heap toAscList"
+        (Heap.toAscListHeap compareNat natIsTotalOrder hAll == (0 : 1 : 2 : 2 : 3 : 4 : 5 : 6 : 7 : 8 : 9 : []))
+    case Heap.deleteMin compareNat natIsTotalOrder hAll of
+        Just (minElem, hRest) -> do
+            assertBool "heap deleteMin value" (minElem == 0)
+            assertBool "heap deleteMin next min" (Heap.findMin hRest == Just 1)
+            assertBool "heap deleteMin size" (Heap.sizeHeap hRest == 10)
+        Nothing -> error "expected non-empty heap"
+    case Heap.heapSort compareNat natIsTotalOrder ((5 :: Nat) : 1 : 4 : 1 : 3 : 2 : 0 : []) of
+        Pair sortedXs _ ->
+            assertBool "heapSort sorted result" (sortedXs == (0 : 1 : 1 : 2 : 3 : 4 : 5 : []))
 
     putStrLn "dependent-containers-laws: ok"

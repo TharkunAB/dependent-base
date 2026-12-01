@@ -20,6 +20,7 @@ build-type: Simple
 
 library
   exposed-modules:
+    Data.Heap.Dependent
     Data.IntMap.Dependent
     Data.IntSet.Dependent
     Data.List.Sorted.Dependent
@@ -34,6 +35,7 @@ library
     Data.Tree.RedBlack.Dependent
 
   other-modules:
+    Data.Heap.Dependent.Internal
     Data.List.Sorted.Dependent.Internal
     Data.NatMap.Dependent.Internal
     Data.NatSet.Dependent.Internal
