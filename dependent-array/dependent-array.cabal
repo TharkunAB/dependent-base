@@ -28,6 +28,7 @@ library
     Data.DisjointSet.Dependent
     Data.Matrix.Dependent
     Data.RingBuffer.Dependent
+    Data.Text.UTF8.Dependent
 
   other-modules:
     Data.Array.Dependent.Internal

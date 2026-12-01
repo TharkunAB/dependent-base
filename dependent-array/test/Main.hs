@@ -43,6 +43,7 @@ import Data.Matrix.Dependent qualified as M
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.RingBuffer.Dependent qualified as RB
 import Data.Sigma.Dependent (Sigma (Pair))
+import Data.Text.UTF8.Dependent qualified as Utf8
 import Data.Vec.Dependent (Vec (..))
 import Data.Word (Word8)
 import Prelude
@@ -494,5 +495,43 @@ main = do
                         Nothing -> Bytes.freezeMByteBuffer mb0
                 )
     assertBool "ByteSlice linear thaw/write/freeze" (Bytes.toAsciiString bsUpd == "Hello" && Bytes.toAsciiString bsHello == "hello")
+
+    -- Length-indexed RFC 3629 validated Utf8Text backed by zero-copy ByteSlice
+    assertBool "Utf8Text empty" (Utf8.byteLengthUtf8 Utf8.emptyUtf8 == 0 && Utf8.charLengthUtf8 Utf8.emptyUtf8 == 0 && Utf8.toStringUtf8 Utf8.emptyUtf8 == "")
+    case (Utf8.fromAsciiExactUtf8 (5 :: Nat) "hello", Utf8.fromAsciiExactUtf8 (6 :: Nat) " world") of
+        (Just tHello, Just tWorld) -> do
+            let tBoth = Utf8.appendUtf8 tHello tWorld
+            assertBool "Utf8Text append byte/char length" (Utf8.byteLengthUtf8 tBoth == 11 && Utf8.charLengthUtf8 tBoth == 11)
+            assertBool "Utf8Text isAscii" (Utf8.isAsciiUtf8 tBoth)
+            assertBool "Utf8Text isPrefixOfUtf8" (Utf8.isPrefixOfUtf8 tHello tBoth && not (Utf8.isPrefixOfUtf8 tBoth tHello))
+            assertBool "Utf8Text toString" (Utf8.toStringUtf8 tBoth == "hello world")
+            assertBool "Utf8Text hash matches ByteSlice" (Utf8.hashUtf8 tBoth == Bytes.hashBytes (Utf8.asByteSliceUtf8 tBoth))
+        _ -> error "expected valid ASCII Utf8Text"
+    assertBool "Utf8Text fromAsciiExact rejects non-ASCII" (case Utf8.fromAsciiExactUtf8 (1 :: Nat) "\x00E9" of Nothing -> True; Just _ -> False)
+    -- Multibyte 1/2/3/4-byte round-trip: 'A' (1), 'é' U+00E9 (2), '∀' U+2200 (3), '🚀' U+1F680 (4) => 10 bytes, 4 chars
+    let sampleUnicode = "A\x00E9\x2200\x1F680"
+    case Utf8.fromStringUtf8 sampleUnicode of
+        Pair _ uTxt -> do
+            assertBool "Utf8Text multibyte byteLength == 10" (Utf8.byteLengthUtf8 uTxt == 10)
+            assertBool "Utf8Text multibyte charLength == 4" (Utf8.charLengthUtf8 uTxt == 4)
+            assertBool "Utf8Text multibyte not ASCII" (not (Utf8.isAsciiUtf8 uTxt))
+            assertBool "Utf8Text multibyte round-trip" (Utf8.toStringUtf8 uTxt == sampleUnicode)
+            assertBool "Utf8Text validateUtf8 accepts valid multibyte" (case Utf8.validateUtf8 (Utf8.asByteSliceUtf8 uTxt) of Just u2 -> u2 == uTxt; Nothing -> False)
+    -- RFC 3629 invalid byte sequences must all be rejected by validateUtf8
+    let assertInvalidUtf8 label bs =
+            case Bytes.fromWord8List bs of
+                Pair _ sl ->
+                    assertBool
+                        ("Utf8Text rejects " <> label)
+                        (case Utf8.validateUtf8 sl of Nothing -> True; Just _ -> False)
+    assertInvalidUtf8 "stray continuation byte" [0x80]
+    assertInvalidUtf8 "overlong 2-byte ASCII (C0 AF)" [0xC0, 0xAF]
+    assertInvalidUtf8 "overlong 3-byte (E0 80 AF)" [0xE0, 0x80, 0xAF]
+    assertInvalidUtf8 "UTF-16 surrogate U+D800 (ED A0 80)" [0xED, 0xA0, 0x80]
+    assertInvalidUtf8 "UTF-16 surrogate U+DFFF (ED BF BF)" [0xED, 0xBF, 0xBF]
+    assertInvalidUtf8 "overlong 4-byte (F0 80 80 AF)" [0xF0, 0x80, 0x80, 0xAF]
+    assertInvalidUtf8 "above U+10FFFF (F4 90 80 80)" [0xF4, 0x90, 0x80, 0x80]
+    assertInvalidUtf8 "truncated 3-byte sequence" [0xE2, 0x88]
+    assertInvalidUtf8 "truncated 4-byte sequence" [0xF0, 0x9F, 0x9A]
 
     putStrLn "dependent-array-laws: ok"
