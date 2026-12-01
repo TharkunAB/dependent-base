@@ -39,6 +39,7 @@ import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
 import Data.Matrix.Dependent qualified as M
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
+import Data.RingBuffer.Dependent qualified as RB
 import Data.Vec.Dependent (Vec (..))
 import Prelude
 
@@ -348,5 +349,64 @@ main = do
                 )
     assertBool "BitSet linear thaw/toggle/read/clear/freeze" (map ixToInt (BS.toIxListBitSet bsMut) == [64, 127, 129])
     assertBool "BitSet original unchanged" (map ixToInt (BS.toIxListBitSet bsA) == [0, 63, 64, 129])
+
+    -- Positive-capacity-indexed linear circular RingBuffer (cap = 3): FIFO wraparound, overwrite, deque, clear
+    let ringTrace :: (Int, Bool, Bool, Bool, Maybe Int, Maybe Int, Maybe Int, Maybe Int, [Int])
+        ringTrace =
+            RB.allocRing
+                (3 :: Nat)
+                (LESucc LEZero)
+                ( \r0 ->
+                    case RB.capacityRing r0 of
+                        LPair (Ur capVal) r1 ->
+                            case RB.isEmptyRing r1 of
+                                LPair (Ur empty0) r2 ->
+                                    case RB.pushBackRing (10 :: Int) r2 of
+                                        LPair (Ur _) r3 ->
+                                            case RB.pushBackRing 20 r3 of
+                                                LPair (Ur _) r4 ->
+                                                    case RB.pushBackRing 30 r4 of
+                                                        LPair (Ur _) r5 ->
+                                                            case RB.isFullRing r5 of
+                                                                LPair (Ur full1) r6 ->
+                                                                    case RB.pushBackRing 40 r6 of
+                                                                        LPair (Ur rej) r7 ->
+                                                                            case RB.pushOverwriteRing 40 r7 of
+                                                                                LPair (Ur evict1) r8 ->
+                                                                                    case RB.popFrontRing r8 of
+                                                                                        LPair (Ur pFront) r9 ->
+                                                                                            case RB.pushFrontRing 15 r9 of
+                                                                                                LPair (Ur _) r10 ->
+                                                                                                    case RB.peekBackRing r10 of
+                                                                                                        LPair (Ur pkBack) r11 ->
+                                                                                                            case RB.indexRing 1 r11 of
+                                                                                                                LPair (Ur idx1) r12 ->
+                                                                                                                    case RB.toListRing r12 of
+                                                                                                                        Ur xs -> Ur (capVal, empty0, full1, rej, evict1, pFront, pkBack, idx1, xs)
+                )
+    assertBool
+        "RingBuffer FIFO/overwrite/deque/index"
+        (ringTrace == (3, True, True, False, Just 10, Just 20, Just 40, Just 30, [15, 30, 40]))
+    let ringClearRes :: (Maybe Int, Int, [Int])
+        ringClearRes =
+            RB.allocRing
+                (2 :: Nat)
+                (LESucc LEZero)
+                ( \r0 ->
+                    case RB.pushBackRing (1 :: Int) r0 of
+                        LPair (Ur _) r1 ->
+                            case RB.pushBackRing 2 r1 of
+                                LPair (Ur _) r2 ->
+                                    let r3 = RB.clearRing r2
+                                     in case RB.popBackRing r3 of
+                                            LPair (Ur emptyPop) r4 ->
+                                                case RB.pushFrontRing 99 r4 of
+                                                    LPair (Ur _) r5 ->
+                                                        case RB.lengthRing r5 of
+                                                            LPair (Ur lenAfter) r6 ->
+                                                                case RB.toListRing r6 of
+                                                                    Ur xs -> Ur (emptyPop, lenAfter, xs)
+                )
+    assertBool "RingBuffer clear + reuse" (ringClearRes == (Nothing, 1, [99]))
 
     putStrLn "dependent-array-laws: ok"

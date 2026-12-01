@@ -26,12 +26,14 @@ library
     Data.BitSet.Dependent
     Data.Linear.Dependent
     Data.Matrix.Dependent
+    Data.RingBuffer.Dependent
 
   other-modules:
     Data.Array.Dependent.Internal
     Data.Array.Int.Dependent.Internal
     Data.BitSet.Dependent.Internal
     Data.Matrix.Dependent.Internal
+    Data.RingBuffer.Dependent.Internal
 
   hs-source-dirs: src
   default-language: GHC2024
