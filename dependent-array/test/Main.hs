@@ -36,6 +36,7 @@ import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Matrix.Dependent qualified as M
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.Vec.Dependent (Vec (..))
 import Prelude
@@ -251,5 +252,51 @@ main = do
     assertBool "dropIntArray" (IA.toListIntArray (IA.dropIntArray (Succ (Succ (Succ Zero))) iaCat) == [10, 0, 3, 6, 9])
     case IA.splitAtIntArray (Succ (Succ (Succ (Succ Zero)))) iaCat of
         (iaL, iaR) -> assertBool "splitAtIntArray round-trip" (IA.toListIntArray iaL == IA.toListIntArray ia0 && IA.toListIntArray iaR == IA.toListIntArray iaTab)
+
+    -- Dimension-indexed boxed Matrix and unboxed IntMatrix + linear MIntMatrix
+    let bMat :: M.Matrix (Succ (Succ Zero)) (Succ (Succ (Succ Zero))) Int
+        bMat = M.tabulateIxMatrix (Succ (Succ Zero)) (Succ (Succ (Succ Zero))) (\ri ci -> ixToInt ri * 10 + ixToInt ci)
+    assertBool "boxed Matrix dims" (M.rowsMatrix bMat == 2 && M.colsMatrix bMat == 3)
+    assertBool "boxed Matrix rows" (M.toRowsMatrix bMat == [[0, 1, 2], [10, 11, 12]])
+    assertBool "boxed Matrix index" (M.indexMatrix (FS FZ) (FS (FS FZ)) bMat == 12)
+    assertBool "boxed Matrix transpose" (M.toRowsMatrix (M.transposeMatrix bMat) == [[0, 10], [1, 11], [2, 12]])
+    assertBool "boxed Matrix map" (M.toRowsMatrix (M.mapMatrix (* 2) bMat) == [[0, 2, 4], [20, 22, 24]])
+    assertBool "boxed Matrix zipWith" (M.toRowsMatrix (M.zipWithMatrix (+) bMat (M.replicateMatrix (Succ (Succ Zero)) (Succ (Succ (Succ Zero))) 1)) == [[1, 2, 3], [11, 12, 13]])
+
+    -- Unboxed IntMatrix: 2x3 * 3x2 = 2x2, identity, transpose, trace, matVecMul, linear thaw+modify+freeze
+    let mA :: M.IntMatrix (Succ (Succ Zero)) (Succ (Succ (Succ Zero)))
+        mA = M.tabulateIxIntMatrix (Succ (Succ Zero)) (Succ (Succ (Succ Zero))) (\ri ci -> ixToInt ri * 3 + ixToInt ci + 1)
+        mB :: M.IntMatrix (Succ (Succ (Succ Zero))) (Succ (Succ Zero))
+        mB = M.tabulateIxIntMatrix (Succ (Succ (Succ Zero))) (Succ (Succ Zero)) (\ri ci -> ixToInt ri * 2 + ixToInt ci + 7)
+        mProd = M.mulIntMatrix mA mB
+        mId2 :: M.IntMatrix (Succ (Succ Zero)) (Succ (Succ Zero))
+        mId2 = M.identityIntMatrix (Succ (Succ Zero))
+        mId3 :: M.IntMatrix (Succ (Succ (Succ Zero))) (Succ (Succ (Succ Zero)))
+        mId3 = M.identityIntMatrix (Succ (Succ (Succ Zero)))
+    assertBool "IntMatrix A rows" (M.toRowsIntMatrix mA == [[1, 2, 3], [4, 5, 6]])
+    assertBool "IntMatrix B rows" (M.toRowsIntMatrix mB == [[7, 8], [9, 10], [11, 12]])
+    assertBool "IntMatrix A * B" (M.toRowsIntMatrix mProd == [[58, 64], [139, 154]])
+    assertBool "IntMatrix A * I3 == A" (M.toRowsIntMatrix (M.mulIntMatrix mA mId3) == M.toRowsIntMatrix mA)
+    assertBool "IntMatrix I2 * A == A" (M.toRowsIntMatrix (M.mulIntMatrix mId2 mA) == M.toRowsIntMatrix mA)
+    assertBool "IntMatrix trace(A * B)" (M.traceIntMatrix mProd == 212)
+    assertBool "IntMatrix trace(I3)" (M.traceIntMatrix mId3 == 3)
+    assertBool "IntMatrix transpose(A)" (M.toRowsIntMatrix (M.transposeIntMatrix mA) == [[1, 4], [2, 5], [3, 6]])
+    assertBool "IntMatrix add/sub/scale" (M.toRowsIntMatrix (M.subIntMatrix (M.scaleIntMatrix 3 mProd) (M.addIntMatrix mProd mProd)) == M.toRowsIntMatrix mProd)
+    let v3 :: IA.IntArray (Succ (Succ (Succ Zero)))
+        v3 = IA.tabulateIxIntArray (Succ (Succ (Succ Zero))) (\ix -> ixToInt ix + 1)
+    assertBool "IntMatrix matVecMulInt" (IA.toListIntArray (M.matVecMulInt mA v3) == [14, 32])
+    let mUpdated =
+            M.thawIntMatrix
+                mProd
+                ( \mm0 ->
+                    case (M.mkRowIx 1 mProd, M.mkColIx 0 mProd) of
+                        (Just r1, Just c0) ->
+                            let mm1 = M.modifyMIntMatrixIx r1 c0 (+ 1000) mm0
+                             in M.freezeIntMatrix mm1
+                        _ -> M.freezeIntMatrix mm0
+                )
+    assertBool "IntMatrix linear thaw + modify + freeze" (M.toRowsIntMatrix mUpdated == [[58, 64], [1139, 154]])
+    assertBool "IntMatrix original unchanged" (M.toRowsIntMatrix mProd == [[58, 64], [139, 154]])
+    assertBool "IntMatrix index" (M.indexIntMatrix (FS FZ) FZ mProd == 139)
 
     putStrLn "dependent-array-laws: ok"

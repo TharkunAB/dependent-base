@@ -24,10 +24,12 @@ library
     Data.Array.Int.Dependent
     Data.Array.Mutable.Linear.Dependent
     Data.Linear.Dependent
+    Data.Matrix.Dependent
 
   other-modules:
     Data.Array.Dependent.Internal
     Data.Array.Int.Dependent.Internal
+    Data.Matrix.Dependent.Internal
 
   hs-source-dirs: src
   default-language: GHC2024
