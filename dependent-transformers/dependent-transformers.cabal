@@ -1,0 +1,47 @@
+cabal-version: 3.0
+name: dependent-transformers
+version: 0.1.0.0
+synopsis: Verified monad transformers with FunExt-free setoid laws for Dependent Haskell
+description:
+  Composable monad transformers ('IdentityT', 'ReaderT', 'StateT', 'ExceptT')
+  equipped with setoid-enriched monad laws, monad transformer laws
+  ('liftReturn', 'liftBind'), and effect-specific algebraic laws (Reader,
+  Put-Get State, and Exception laws) verified without function extensionality.
+
+homepage: https://github.com/TharkunAB/dependent-base
+bug-reports: https://github.com/TharkunAB/dependent-base/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Control, Dependent Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Control.Monad.Lawful.Dependent
+    Control.Monad.Trans.Except.Dependent
+    Control.Monad.Trans.Identity.Dependent
+    Control.Monad.Trans.Reader.Dependent
+    Control.Monad.Trans.State.Dependent
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+
+test-suite dependent-transformers-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+    dependent-transformers,
