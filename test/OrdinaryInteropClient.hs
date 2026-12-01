@@ -7,6 +7,7 @@ sources on the search path.
 -}
 module OrdinaryInteropClient (checkOrdinaryInterop) where
 
+import qualified Data.List.NonEmpty.Dependent as NE
 import qualified Data.Nat.Dependent.Properties as NP
 import Prelude.Dependent
 import qualified Prelude as P
@@ -27,4 +28,5 @@ checkOrdinaryInterop = do
             (Refl, Refl) -> True
         okSig = withSigma (packListVec "abc") (\n v -> (natToInteger n, toListVec v)) == (3, "abc")
         okDot = ((+ 1) . (* 2)) (5 :: Int) == 11
-    P.pure (okDec && okVec && okFin && okEq && okSig && okDot)
+        okNE = NE.toListNE (NE.appendNE ('a' NE.:| "b") ('c' NE.:| "")) == "abc"
+    P.pure (okDec && okVec && okFin && okEq && okSig && okDot && okNE)

@@ -1,38 +1,58 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
+{-# LANGUAGE ExplicitNamespaces #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
 
 {- | Constructive decidability ('Dec'), Boolean reflection ('Reflects'),
-propositional negation ('Not'), and certified decidable equality ('DecEq').
+propositional negation ('Not'), logical equivalence ('Iff'), and certified
+decidable equality ('DecEq').
 -}
 module Data.Decision (
     Void,
     absurd,
     Not,
+    Iff (..),
     Dec (..),
     decToBool (..),
+    tBool (..),
+    toWitness,
+    fromWitness,
     Reflects (..),
     ReflectsBool (..),
+    reflectsToDec,
     decToReflectsBool (..),
     reflectsBoolToDec (..),
     decNot,
     decAnd,
     decOr,
     decImp,
+    decIff,
+    decMap,
+    DecPred,
+    DecRel,
     DecEq (..),
 ) where
 
 import Data.Fin.Dependent (Fin (..))
 import Data.Kind (Type)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Nat.Dependent (Nat (..))
-import Data.Type.Equality.Dependent (cong, cong2, (:~:) (Refl))
+import Data.Type.Equality.Dependent (Matchability, cong, cong2, (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
 import Data.Void (Void, absurd)
 import Prelude (Bool (..), Either (..), Maybe (..), Ordering (..))
 
 -- | Constructive refutation of proposition @p@.
 type Not (p :: Type) = p -> Void
+
+-- | Logical equivalence (bi-implication) between two propositions.
+data Iff a b = Iff
+    { toIff :: a -> b
+    -- ^ Forward implication.
+    , fromIff :: b -> a
+    -- ^ Backward implication.
+    }
 
 {- | Constructive decision of proposition @p@: either a witness ('Yes') or a
 refutation ('No').
@@ -46,6 +66,23 @@ decToBool :: forall p. Dec p -> Bool
 decToBool (Yes _) = True
 decToBool (No _) = False
 
+-- | Lift a 'Bool' value into a proposition: 'True' to @()@ and 'False' to 'Void'.
+tBool :: Bool -> Type
+tBool True = type ()
+tBool False = type Void
+
+-- | Extract evidence of @p@ when a decision erases to 'True'.
+toWitness :: forall {p}. foreach (d :: Dec p) -> tBool (decToBool d) -> p
+toWitness d = case d of
+    Yes ev -> \_ -> ev
+    No _ -> \v -> absurd v
+
+-- | Witness that a decision erases to 'True' whenever @p@ holds.
+fromWitness :: forall {p}. foreach (d :: Dec p) -> p -> tBool (decToBool d)
+fromWitness d = case d of
+    Yes _ -> \_ -> ()
+    No notEv -> \ev -> notEv ev
+
 -- | Relate proposition @p@ to a specific Boolean truth value.
 data Reflects (p :: Type) (b :: Bool) where
     OfTrue :: forall {p}. p -> Reflects p True
@@ -55,6 +92,11 @@ data Reflects (p :: Type) (b :: Bool) where
 data ReflectsBool (p :: Type) where
     ReflectTrue :: forall {p}. p -> ReflectsBool p
     ReflectFalse :: forall {p}. Not p -> ReflectsBool p
+
+-- | Convert a Boolean reflection witness into a 'Dec' decision.
+reflectsToDec :: forall {p}. foreach (b :: Bool) -> Reflects p b -> Dec p
+reflectsToDec True (OfTrue ev) = Yes ev
+reflectsToDec False (OfFalse notEv) = No notEv
 
 -- | Convert a 'Dec' decision to 'ReflectsBool'.
 decToReflectsBool :: forall p. Dec p -> ReflectsBool p
@@ -93,6 +135,25 @@ decImp :: forall p q. Dec p -> Dec q -> Dec (p -> q)
 decImp (No notP) _ = Yes (\p -> absurd (notP p))
 decImp (Yes _) (Yes q) = Yes (\_ -> q)
 decImp (Yes p) (No notQ) = No (\f -> notQ (f p))
+
+-- | Decide the logical equivalence @Iff p q@ of two decidable propositions.
+decIff :: forall p q. Dec p -> Dec q -> Dec (Iff p q)
+decIff dp dq = case decAnd (decImp dp dq) (decImp dq dp) of
+    Yes (f, g) -> Yes (Iff f g)
+    No notBoth -> No (\(Iff f g) -> notBoth (f, g))
+
+-- | Transport decidability across a logical equivalence 'Iff'.
+decMap :: forall p q. Iff p q -> Dec p -> Dec q
+decMap (Iff to _) (Yes p) = Yes (to p)
+decMap (Iff _ from) (No notP) = No (\q -> notP (from q))
+
+-- | A decision procedure for a matchability-polymorphic unary predicate @p@.
+type DecPred :: forall a {m :: Matchability}. (a %m -> Type) -> Type
+type DecPred @a p = foreach (x :: a) -> Dec (p x)
+
+-- | A decision procedure for a matchability-polymorphic binary relation @r@.
+type DecRel :: forall a {m1 :: Matchability} {m2 :: Matchability}. (a %m1 -> a %m2 -> Type) -> Type
+type DecRel @a r = foreach (x :: a) -> foreach (y :: a) -> Dec (r x y)
 
 -- | Types with decidable propositional equality on runtime values.
 class DecEq a where
@@ -177,3 +238,10 @@ instance (DecEq a) => DecEq (Vec a n) where
         Yes Refl -> case decEq xs ys of
             No notT -> No (\case Refl -> notT Refl)
             Yes Refl -> Yes Refl
+
+instance (DecEq a) => DecEq (NonEmpty a) where
+    decEq (x :| xs) (y :| ys) = case decEq x y of
+        No notH -> No (\case Refl -> notH Refl)
+        Yes eqH -> case decEq xs ys of
+            No notT -> No (\case Refl -> notT Refl)
+            Yes eqT -> Yes (cong2 (:|) eqH eqT)

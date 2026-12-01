@@ -38,6 +38,7 @@ library
     Data.List.Dependent
     Data.List.Dependent.All
     Data.List.Dependent.Properties
+    Data.List.NonEmpty.Dependent
     Data.Maybe.Dependent
     Data.Nat.Dependent
     Data.Nat.Dependent.Properties
@@ -55,6 +56,7 @@ library
     Data.Char.Dependent.Internal.SimpleTitleCaseMapping
     Data.Char.Dependent.Internal.SimpleUpperCaseMapping
     Data.Either.Dependent.Internal
+    Data.List.NonEmpty.Dependent.Internal
     Data.Maybe.Dependent.Internal
     Data.Nat.Dependent.Internal
     Data.Tuple.Dependent.Internal

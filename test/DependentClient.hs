@@ -22,6 +22,7 @@ import Data.Function.Dependent qualified as Fn
 import Data.List.Dependent qualified as L
 import Data.List.Dependent.All qualified as LA
 import Data.List.Dependent.Properties qualified as LP
+import Data.List.NonEmpty.Dependent qualified as NE
 import Data.Maybe.Dependent qualified as M
 import Data.Nat.Dependent qualified as N
 import Data.Nat.Dependent.Properties qualified as NP
@@ -289,6 +290,23 @@ checkDependentSuite =
             && decToBool (D.decAnd (decEq two two) (decEq True True))
             && decToBool (D.decOr (decEq two three) (decEq True True))
             && decToBool (D.decImp (decEq two three) (decEq True False))
+            && decToBool (D.decIff (decEq two two) (decEq True True))
+            && not (decToBool (D.decIff (decEq two two) (decEq True False)))
+            && (case D.toWitness (D.Yes ()) () of () -> True)
+            && (case D.fromWitness (D.Yes ()) () of () -> True)
+            && (case D.reflectsToDec True (D.OfTrue (Refl :: Zero :~: Zero)) of Yes Refl -> True; No _ -> False)
+            && decToBool (D.decMap (D.Iff sym sym) (decEq two two))
+            && decToBool (decEq (two NE.:| [three]) (two NE.:| [three]))
+            && not (decToBool (decEq (two NE.:| [three]) (three NE.:| [two])))
+            && ( case ( NE.sizeToListNE (two NE.:| [three])
+                      , NE.sizeAppendNE (two NE.:| [three]) (three NE.:| [])
+                      , NE.appendAssocNE (two NE.:| []) (three NE.:| []) (Zero NE.:| [])
+                      , NE.mapIdNE (two NE.:| [three])
+                      , NE.mapComposeNE Succ (plus two) (two NE.:| [three])
+                      , NE.nonEmptyToList (two NE.:| [three])
+                      ) of
+                    (Refl, Refl, Refl, Refl, Refl, Refl) -> True
+               )
             && (case D.reflectsBoolToDec (D.decToReflectsBool (decEq two two)) of Yes Refl -> True; No _ -> False)
             -- Bool, Maybe, Either, Tuple laws
             && bool 10 (20 :: Int) True
