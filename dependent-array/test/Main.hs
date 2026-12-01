@@ -35,6 +35,7 @@ import Data.Array.Dependent (
 import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.BitSet.Dependent qualified as BS
+import Data.DisjointSet.Dependent qualified as DS
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
 import Data.Matrix.Dependent qualified as M
@@ -408,5 +409,52 @@ main = do
                                                                     Ur xs -> Ur (emptyPop, lenAfter, xs)
                 )
     assertBool "RingBuffer clear + reuse" (ringClearRes == (Nothing, 1, [99]))
+
+    -- Domain-indexed linear DisjointSet (union-find over 6 elements with path halving & union-by-rank)
+    let ufResult :: (Int, Bool, Bool, Bool, Bool, Bool, Int, [Int])
+        ufResult =
+            DS.allocDisjointSet
+                (6 :: Nat)
+                ( \d0 ->
+                    let e0, e1, e2, e3, e4, e5 :: Fin (6 :: Nat)
+                        e0 = FZ
+                        e1 = FS FZ
+                        e2 = FS (FS FZ)
+                        e3 = FS (FS (FS FZ))
+                        e4 = FS (FS (FS (FS FZ)))
+                        e5 = FS (FS (FS (FS (FS FZ))))
+                     in case DS.numComponents d0 of
+                            LPair (Ur c0) d1 ->
+                                case DS.unionFin e0 e1 d1 of
+                                    LPair (Ur m01) d2 ->
+                                        case DS.unionFin e1 e2 d2 of
+                                            LPair (Ur m12) d3 ->
+                                                case DS.unionFin e0 e2 d3 of
+                                                    LPair (Ur dup02) d4 ->
+                                                        case DS.unionFin e3 e4 d4 of
+                                                            LPair (Ur _) d5 ->
+                                                                case DS.sameSetFin e0 e2 d5 of
+                                                                    LPair (Ur same02) d6 ->
+                                                                        case DS.sameSetFin e2 e3 d6 of
+                                                                            LPair (Ur same23) d7 ->
+                                                                                case DS.numComponents d7 of
+                                                                                    LPair (Ur cEnd) d8 ->
+                                                                                        case DS.unionFin e5 e5 d8 of
+                                                                                            LPair (Ur _) d9 ->
+                                                                                                case DS.freezeComponents d9 of
+                                                                                                    Ur roots -> Ur (c0, m01, m12, dup02, same02, same23, cEnd, IA.toListIntArray roots)
+                )
+    case ufResult of
+        (c0, m01, m12, dup02, same02, same23, cEnd, roots) -> do
+            assertBool "DisjointSet initial 6 components" (c0 == 6)
+            assertBool "DisjointSet merges + duplicate" (m01 && m12 && not dup02)
+            assertBool "DisjointSet sameSet checks" (same02 && not same23)
+            assertBool "DisjointSet final 3 components" (cEnd == 3)
+            assertBool
+                "DisjointSet frozen roots partition {0,1,2}, {3,4}, {5}"
+                ( case roots of
+                    [r0, r1, r2, r3, r4, r5] -> r0 == r1 && r1 == r2 && r3 == r4 && r0 /= r3 && r0 /= r5 && r3 /= r5
+                    _ -> False
+                )
 
     putStrLn "dependent-array-laws: ok"
