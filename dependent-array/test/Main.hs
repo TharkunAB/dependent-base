@@ -34,6 +34,7 @@ import Data.Array.Dependent (
  )
 import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
+import Data.BitSet.Dependent qualified as BS
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
 import Data.Matrix.Dependent qualified as M
@@ -298,5 +299,54 @@ main = do
     assertBool "IntMatrix linear thaw + modify + freeze" (M.toRowsIntMatrix mUpdated == [[58, 64], [1139, 154]])
     assertBool "IntMatrix original unchanged" (M.toRowsIntMatrix mProd == [[58, 64], [139, 154]])
     assertBool "IntMatrix index" (M.indexIntMatrix (FS FZ) FZ mProd == 139)
+
+    -- Domain-indexed bit-packed BitSet + linear MBitSet (including multi-word 130-bit domain)
+    let bsEmpty :: BS.BitSet (130 :: Nat)
+        bsEmpty = BS.emptyBitSet (130 :: Nat)
+        bsFull :: BS.BitSet (130 :: Nat)
+        bsFull = BS.fullBitSet (130 :: Nat)
+    assertBool "BitSet capacity 130" (BS.capacityBitSet bsEmpty == 130)
+    assertBool "BitSet empty null & popCount" (BS.nullBitSet bsEmpty && BS.popCountBitSet bsEmpty == 0)
+    assertBool "BitSet full popCount 130" (not (BS.nullBitSet bsFull) && BS.popCountBitSet bsFull == 130)
+    assertBool "BitSet complement empty == full" (BS.complementBitSet bsEmpty == bsFull)
+    assertBool "BitSet complement full == empty" (BS.complementBitSet bsFull == bsEmpty)
+    let mk130 :: Int -> BS.Ix (130 :: Nat)
+        mk130 k = case BS.mkBitIx k bsEmpty of
+            Just ix -> ix
+            Nothing -> error "expected valid index in 0..129"
+        i0 = mk130 0
+        i63 = mk130 63
+        i64 = mk130 64
+        i127 = mk130 127
+        i129 = mk130 129
+        bsA = BS.fromIxListBitSet (130 :: Nat) [i0, i63, i64, i129]
+        bsB = BS.fromIxListBitSet (130 :: Nat) [i63, i127, i129]
+        bsUnion = BS.unionBitSet bsA bsB
+        bsInter = BS.interBitSet bsA bsB
+        bsDiff = BS.diffBitSet bsA bsB
+        bsXor = BS.xorBitSet bsA bsB
+    assertBool "BitSet mkBitIx out-of-bounds" (case BS.mkBitIx 130 bsEmpty of Nothing -> True; Just _ -> False)
+    assertBool "BitSet A popCount" (BS.popCountBitSet bsA == 4)
+    assertBool "BitSet A toIxList" (map ixToInt (BS.toIxListBitSet bsA) == [0, 63, 64, 129])
+    assertBool "BitSet union" (map ixToInt (BS.toIxListBitSet bsUnion) == [0, 63, 64, 127, 129])
+    assertBool "BitSet inter" (map ixToInt (BS.toIxListBitSet bsInter) == [63, 129])
+    assertBool "BitSet diff" (map ixToInt (BS.toIxListBitSet bsDiff) == [0, 64])
+    assertBool "BitSet xor" (map ixToInt (BS.toIxListBitSet bsXor) == [0, 64, 127])
+    assertBool "BitSet subset" (BS.isSubsetBitSet bsInter bsA && BS.isSubsetBitSet bsA bsUnion && not (BS.isSubsetBitSet bsUnion bsA))
+    assertBool "BitSet complement popCount" (BS.popCountBitSet (BS.complementBitSet bsA) == 126)
+    assertBool "BitSet double complement" (BS.complementBitSet (BS.complementBitSet bsA) == bsA)
+    let bsMut =
+            BS.thawBitSet
+                bsA
+                ( \m0 ->
+                    let m1 = BS.toggleMBitIx i63 (BS.setMBitIx i127 m0)
+                     in case BS.readMBitIx i63 m1 of
+                            LPair (Ur b63) m2 ->
+                                case b63 of
+                                    False -> BS.freezeMBitSet (BS.clearMBitIx i0 m2)
+                                    True -> BS.freezeMBitSet m2
+                )
+    assertBool "BitSet linear thaw/toggle/read/clear/freeze" (map ixToInt (BS.toIxListBitSet bsMut) == [64, 127, 129])
+    assertBool "BitSet original unchanged" (map ixToInt (BS.toIxListBitSet bsA) == [0, 63, 64, 129])
 
     putStrLn "dependent-array-laws: ok"
