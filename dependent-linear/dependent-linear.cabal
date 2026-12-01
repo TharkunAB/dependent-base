@@ -22,6 +22,7 @@ build-type: Simple
 library
   exposed-modules:
     Control.Linear.Protocol.Dependent
+    Control.Linear.Region.Dependent
     Data.Linear.Dependent
     Data.Vec.Linear.Dependent
 

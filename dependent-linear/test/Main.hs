@@ -23,6 +23,22 @@ import Control.Linear.Protocol.Dependent (
     (>>>),
     (>>>=),
  )
+import Control.Linear.Region.Dependent (
+    allocHandle,
+    checkinPool,
+    checkoutPool,
+    freeHandle,
+    freeHandleDrop,
+    modifyHandle,
+    peekLease,
+    readHandle,
+    swapHandle,
+    useLease,
+    withPool,
+    withRegion,
+    withSubRegion,
+    writeHandle,
+ )
 import Data.Fin.Dependent (Fin (..), absurdFinZero)
 import Data.Functor.Linear qualified as DataFunctor
 import Data.Linear.Dependent (
@@ -190,5 +206,49 @@ main = do
                      in linearBracket closeChannel ackChannel ch1
                 )
     assertBool "linearBracket" (bracketRes == Just 123)
+
+    -- Exercise Control.Linear.Region.Dependent (leak-free Region/Handle + conservation Pool/Lease)
+    let regionRes :: (Int, Int, Int)
+        regionRes =
+            withRegion
+                ( \r0 ->
+                    case allocHandle (10 :: Int) r0 of
+                        (h1, r1) ->
+                            case allocHandle (20 :: Int) r1 of
+                                (h2, r2) ->
+                                    case readHandle h1 of
+                                        (Ur a0, h1') ->
+                                            case modifyHandle (\x -> case dup2 x of (p, q) -> (move p, unur (mapUr (* 2) (move q)))) h2 of
+                                                (Ur b0, h2') ->
+                                                    case swapHandle 99 (writeHandle 15 h1') of
+                                                        (oldH1, h1''') ->
+                                                            case move oldH1 of
+                                                                Ur oldVal ->
+                                                                    case withSubRegion r2 (\sr0 -> case allocHandle (7 :: Int) sr0 of (sh, sr1) -> case freeHandle sh sr1 of (sv, sr2) -> (move sv, sr2)) of
+                                                                        (Ur subVal, r2') ->
+                                                                            case freeHandle h2' (freeHandleDrop h1''' r2') of
+                                                                                (finalH2, r0') ->
+                                                                                    case move finalH2 of
+                                                                                        Ur finalVal -> (Ur (a0 + oldVal, b0 + finalVal, subVal), r0')
+                )
+    assertBool "Region alloc/read/write/modify/swap/subRegion/free" (regionRes == (25, 60, 7))
+
+    let poolRes :: (Int, [Int])
+        poolRes =
+            case withPool
+                (LVCons (10 :: Int) (LVCons 20 LVNil))
+                ( \p0 ->
+                    case checkoutPool p0 of
+                        (l1, p1) ->
+                            case checkoutPool p1 of
+                                (l2, p2) ->
+                                    case peekLease l1 of
+                                        (Ur pv1, l1') ->
+                                            case useLease (\x -> case dup2 x of (p, q) -> (move p, unur (mapUr (+ 5) (move q)))) l2 of
+                                                (Ur pv2, l2') ->
+                                                    (Ur (pv1 + pv2), checkinPool l1' (checkinPool l2' p2))
+                ) of
+                (Ur total, vecOut) -> (total, toListVec (unur (toVecLVec vecOut)))
+    assertBool "Pool checkout/peek/use/checkin preserves all entries" (poolRes == (30, [10, 25]))
 
     putStrLn "dependent-linear-laws: ok"
