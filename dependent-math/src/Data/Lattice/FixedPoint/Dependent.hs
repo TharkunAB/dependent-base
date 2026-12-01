@@ -188,7 +188,7 @@ data
         forall a (inv :: a %U -> Type) (sound :: a %U -> Type) (le :: a -> a -> Type) (step :: a %U -> a) (fp :: a).
         inv fp ->
         step fp :~: fp ->
-        (foreach (q :: a) -> sound q -> le fp q) ->
+        (forall {q :: a}. sound q -> le fp q) ->
         IsInvLeastPrefixedPoint a inv sound le step fp
 
 -- | A runtime element paired with its invariant-guarded least-fixed-point proof.
@@ -231,7 +231,7 @@ data
         (foreach (x :: a) -> inv x -> le x (step x)) ->
         -- | Dominance preservation against @sound@ targets.
         ( foreach (x :: a) ->
-          foreach (q :: a) ->
+          forall {q :: a}.
           inv x ->
           sound q ->
           le x q ->
@@ -270,7 +270,7 @@ invLfpLoop ::
     foreach (x :: a) ->
     inv x ->
     LE (slack x) fuel ->
-    (foreach (q :: a) -> sound q -> le x q) ->
+    (forall {q :: a}. sound q -> le x q) ->
     InvLeastPrefixedPoint a inv sound le step
 invLfpLoop sys@(MkInvFiniteHeightSystem evalStep _ invPres infl dom decEqLe slackStrict) fuel x invX bound belowAll =
     case evalStep x of
@@ -294,7 +294,7 @@ invLfpLoop sys@(MkInvFiniteHeightSystem evalStep _ invPres infl dom decEqLe slac
                                         sx
                                         invSx
                                         (ltSuccToLe ltFuel)
-                                        (\q sq -> dom x q invX sq (belowAll q sq))
+                                        (\sq -> dom x invX sq (belowAll sq))
 
 {- | Compute an invariant-guarded least fixed point starting from @bot@,
 preserving @inv@ and lying below every @sound@ target.
@@ -310,7 +310,7 @@ invLeastPrefixedPoint ::
     InvFiniteHeightSystem a inv sound le step slack ->
     foreach (bot :: a) ->
     inv bot ->
-    (foreach (q :: a) -> sound q -> le bot q) ->
+    (forall {q :: a}. sound q -> le bot q) ->
     InvLeastPrefixedPoint a inv sound le step
 invLeastPrefixedPoint sys@(MkInvFiniteHeightSystem _ evalSlack _ _ _ _ _) bot invBot botBelow =
     case evalSlack bot of

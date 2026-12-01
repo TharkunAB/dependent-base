@@ -409,7 +409,7 @@ checkFixedPoint =
                     Thin.LenCons (Thin.LenCons Thin.LenNil) -> Thin.LenCons (Thin.LenCons Thin.LenNil)
                 )
                 (\xs _ -> flagsUpInfl xs)
-                (\_ _ _ qPre xLeQ -> Lfp.listLETrans boolLETrans (flagsUpMono xLeQ) qPre)
+                (\_ _ qPre xLeQ -> Lfp.listLETrans boolLETrans (flagsUpMono xLeQ) qPre)
                 (\x y _ _ -> Lfp.listDecEqLe boolDecEqLe x y)
                 (\x y _ _ -> Lfp.listSlackStrict boolSlackUp (\b -> Reveal (boolSlackUp b) Refl) boolDecEqLe boolSlackUpLe boolSlackUpLt x y)
         invLfpOk =
@@ -417,7 +417,7 @@ checkFixedPoint =
                 invSys
                 [False, False]
                 (Thin.LenCons (Thin.LenCons Thin.LenNil))
-                ( \_ qPre -> case qPre of
+                ( \qPre -> case qPre of
                     Lfp.ListLECons b0 (Lfp.ListLECons b1 Lfp.ListLENil) ->
                         Lfp.ListLECons (boolBotFromLe b0) (Lfp.ListLECons (boolBotFromLe b1) Lfp.ListLENil)
                     _ -> error "shape"
