@@ -4,6 +4,7 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
+{-# LANGUAGE TypeFamilies #-}
 {-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Indexed list membership ('Lookup'), structural length ('Len'), indexed
@@ -48,21 +49,32 @@ module Data.List.Thinning.Dependent (
 
     -- * Bounded Fin shifting and constructive thickening
     shiftFinAt (..),
-    thickFin,
+    thickFin (..),
     finToNatShift,
+    thickFinEq,
+    thickFinShift,
+    shiftFinThick,
     ThickFinView (..),
     thickFinView,
 
     -- * Order-preserving injections (thinnings)
     Thin (..),
+    IdThin,
+    CofaceThin,
     idThin,
     cofaceThin,
     compThin (..),
     thinFin (..),
+    idThinL,
+    idThinR,
+    compThinAssoc,
+    thinFinId,
+    thinFinComp,
+    thinFinCoface,
 ) where
 
 import Data.Decision (Dec (..), Not)
-import Data.Fin.Dependent (Fin (..), finToNat (..))
+import Data.Fin.Dependent (Fin (..), absurdFinZero, finToNat (..))
 import Data.List.Dependent (size (..))
 import Data.List.Thinning.Dependent.Internal (
     Thin (..),
@@ -70,7 +82,7 @@ import Data.List.Thinning.Dependent.Internal (
     shiftFinAt (..),
     shiftVar (..),
     thick (..),
-    thickFin,
+    thickFin (..),
     thinFin (..),
  )
 import Data.Nat.Dependent (LE (..), LTNat, Nat (..))
@@ -316,6 +328,46 @@ finToNatShift FZ _ = Refl
 finToNatShift (FS _) FZ = Refl
 finToNatShift (FS c) (FS i) = congSucc (finToNatShift c i)
 
+-- | Thickening a bounded cutoff against itself returns 'Nothing'.
+thickFinEq ::
+    forall {n :: Nat}.
+    foreach (c :: Fin (Succ n)) ->
+    thickFin c c :~: Nothing
+thickFinEq FZ = Refl
+thickFinEq (FS FZ) = Refl
+thickFinEq (FS (FS c)) = case thickFinEq (FS c) of
+    Refl -> Refl
+
+-- | Thickening after shifting at the same bounded cutoff cancels identically.
+thickFinShift ::
+    forall {n :: Nat}.
+    foreach (c :: Fin (Succ n)) ->
+    foreach (i :: Fin n) ->
+    thickFin c (shiftFinAt c i) :~: Just i
+thickFinShift FZ _ = Refl
+thickFinShift (FS FZ) FZ = Refl
+thickFinShift (FS (FS _)) FZ = Refl
+thickFinShift (FS FZ) (FS i) = case thickFinShift FZ i of
+    Refl -> Refl
+thickFinShift (FS (FS c)) (FS i) = case thickFinShift (FS c) i of
+    Refl -> Refl
+
+-- | Shifting after a successful bounded thickening recovers the original position.
+shiftFinThick ::
+    forall {n :: Nat}.
+    foreach (c :: Fin (Succ n)) ->
+    foreach (i :: Fin (Succ n)) ->
+    foreach (j :: Fin n) ->
+    thickFin c i :~: Just j ->
+    shiftFinAt c j :~: i
+shiftFinThick c i _ eq = case thickFinView c i of
+    ThickEq -> case thickFinEq c of
+        Refl -> case eq of {}
+    ThickNeq j' eqShift -> case eqShift of
+        Refl -> case thickFinShift c j' of
+            Refl -> case eq of
+                Refl -> Refl
+
 {- | Constructive McBride thickening view: comparing two positions in
 @Fin (Succ n)@ either identifies them ('ThickEq') or exhibits a lower position
 @j :: Fin n@ whose image under @shiftFinAt c@ equals @i@.
@@ -345,15 +397,90 @@ thickFinView (FS (FS c)) (FS i) = case thickFinView (FS c) i of
     ThickEq -> ThickEq
     ThickNeq j eq -> ThickNeq (FS j) (cong FS eq)
 
--- | Identity order-preserving injection on @Fin n@.
+-- | Type-level identity thinning on @Fin n@.
+type IdThin :: forall (n :: Nat) -> Thin n n
+type family IdThin n where
+    IdThin Zero = TNil
+    IdThin (Succ n) = TKeep (IdThin n)
+
+-- | Type-level elementary coface thinning omitting position @c@ from @Fin (Succ n)@.
+type CofaceThin :: forall (n :: Nat) -> Fin (Succ n) -> Thin n (Succ n)
+type family CofaceThin n c where
+    CofaceThin Zero FZ = TDrop TNil
+    CofaceThin (Succ m) FZ = TDrop (TKeep (IdThin m))
+    CofaceThin (Succ m) (FS c) = TKeep (CofaceThin m c)
+
+-- | Runtime identity order-preserving injection on @Fin n@.
 idThin :: foreach (n :: Nat) -> Thin n n
 idThin Zero = TNil
 idThin (Succ n) = TKeep (idThin n)
 
--- | Elementary coface thinning omitting position @c@ from @Fin (Succ n)@.
+-- | Runtime elementary coface thinning omitting position @c@ from @Fin (Succ n)@.
 cofaceThin :: foreach (n :: Nat) -> Fin (Succ n) -> Thin n (Succ n)
-cofaceThin n c = case c of
-    FZ -> TDrop (idThin n)
-    FS c' -> case n of
-        Zero -> case c' of {}
-        Succ m -> TKeep (cofaceThin m c')
+cofaceThin Zero FZ = TDrop TNil
+cofaceThin (Succ m) FZ = TDrop (TKeep (idThin m))
+cofaceThin Zero (FS c') = case c' of {}
+cofaceThin (Succ m) (FS c') = TKeep (cofaceThin m c')
+
+-- | Left identity law for thinning composition: @compThin (IdThin n) th == th@.
+idThinL ::
+    forall {m :: Nat} {n :: Nat}.
+    foreach (th :: Thin m n) ->
+    compThin (IdThin n) th :~: th
+idThinL TNil = Refl
+idThinL (TKeep th) = cong TKeep (idThinL th)
+idThinL (TDrop th) = cong TDrop (idThinL th)
+
+-- | Right identity law for thinning composition: @compThin th (IdThin m) == th@.
+idThinR ::
+    forall {m :: Nat} {n :: Nat}.
+    foreach (th :: Thin m n) ->
+    compThin th (IdThin m) :~: th
+idThinR TNil = Refl
+idThinR (TKeep th) = cong TKeep (idThinR th)
+idThinR (TDrop th) = cong TDrop (idThinR th)
+
+-- | Associativity law for thinning composition in Delta_+.
+compThinAssoc ::
+    forall {j :: Nat} {k :: Nat} {m :: Nat} {n :: Nat}.
+    foreach (th1 :: Thin m n) ->
+    foreach (th2 :: Thin k m) ->
+    foreach (th3 :: Thin j k) ->
+    compThin (compThin th1 th2) th3 :~: compThin th1 (compThin th2 th3)
+compThinAssoc TNil TNil TNil = Refl
+compThinAssoc (TDrop th1) th2 th3 = cong TDrop (compThinAssoc th1 th2 th3)
+compThinAssoc (TKeep th1) (TDrop th2) th3 = cong TDrop (compThinAssoc th1 th2 th3)
+compThinAssoc (TKeep th1) (TKeep th2) (TDrop th3) = cong TDrop (compThinAssoc th1 th2 th3)
+compThinAssoc (TKeep th1) (TKeep th2) (TKeep th3) = cong TKeep (compThinAssoc th1 th2 th3)
+
+-- | Applying the identity thinning leaves every bounded position unchanged.
+thinFinId ::
+    forall {n :: Nat}.
+    foreach (i :: Fin n) ->
+    thinFin (IdThin n) i :~: i
+thinFinId FZ = Refl
+thinFinId (FS i) = cong FS (thinFinId i)
+
+-- | Functoriality of 'thinFin': applying a composite thinning equals composing applications.
+thinFinComp ::
+    forall {k :: Nat} {m :: Nat} {n :: Nat}.
+    foreach (th1 :: Thin m n) ->
+    foreach (th2 :: Thin k m) ->
+    foreach (i :: Fin k) ->
+    thinFin (compThin th1 th2) i :~: thinFin th1 (thinFin th2 i)
+thinFinComp TNil TNil i = absurdFinZero i
+thinFinComp (TDrop th1) th2 i = cong FS (thinFinComp th1 th2 i)
+thinFinComp (TKeep th1) (TDrop th2) i = cong FS (thinFinComp th1 th2 i)
+thinFinComp (TKeep _) (TKeep _) FZ = Refl
+thinFinComp (TKeep th1) (TKeep th2) (FS i) = cong FS (thinFinComp th1 th2 i)
+
+-- | Applying 'CofaceThin' to a bounded position agrees with 'shiftFinAt'.
+thinFinCoface ::
+    forall {n :: Nat}.
+    foreach (c :: Fin (Succ n)) ->
+    foreach (i :: Fin n) ->
+    thinFin (CofaceThin n c) i :~: shiftFinAt c i
+thinFinCoface FZ FZ = Refl
+thinFinCoface FZ (FS i) = cong FS (cong FS (thinFinId i))
+thinFinCoface (FS _) FZ = Refl
+thinFinCoface (FS c) (FS i) = cong FS (thinFinCoface c i)

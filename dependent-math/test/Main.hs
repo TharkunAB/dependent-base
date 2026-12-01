@@ -512,6 +512,10 @@ checkThinning =
         finOk =
             (case Thin.finToNatShift f1 (FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
                 && (case Thin.finToNatShift f1 (FS FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
+                && (case Thin.thickFinEq f1 of Refl -> True)
+                && (case Thin.thickFinShift f1 (FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
+                && (case Thin.thickFinShift f1 (FS FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
+                && (case Thin.shiftFinThick (FS FZ :: Fin (Succ (Succ (Succ Zero)))) (FS (FS FZ)) (FS FZ :: Fin (Succ (Succ Zero))) Refl of Refl -> True)
                 && (case Thin.thickFinView f1 f1 of Thin.ThickEq -> True; _ -> False)
                 && (case Thin.thickFinView f1 f2 of Thin.ThickNeq j Refl -> j == (FS FZ :: Fin (Succ (Succ Zero))); _ -> False)
                 && (case Thin.thickFinView f1 f0 of Thin.ThickNeq j Refl -> j == (FZ :: Fin (Succ (Succ Zero))); _ -> False)
@@ -525,10 +529,12 @@ checkThinning =
         th3 :: Thin.Thin (Succ Zero) (Succ Zero)
         th3 = Thin.idThin one
         thinOk =
-            Thin.thinFin (Thin.compThin (Thin.compThin th1 th2) th3) (FZ :: Fin (Succ Zero))
-                == Thin.thinFin (Thin.compThin th1 (Thin.compThin th2 th3)) (FZ :: Fin (Succ Zero))
-                && Thin.thinFin (Thin.compThin th1 th2) (FZ :: Fin (Succ Zero))
-                    == Thin.thinFin th1 (Thin.thinFin th2 (FZ :: Fin (Succ Zero)))
+            (case Thin.idThinL th1 of Refl -> True)
+                && (case Thin.idThinR th1 of Refl -> True)
+                && (case Thin.compThinAssoc th1 th2 th3 of Refl -> True)
+                && (case Thin.thinFinId (FZ :: Fin (Succ Zero)) of Refl -> True)
+                && (case Thin.thinFinComp th1 th2 (FZ :: Fin (Succ Zero)) of Refl -> True)
+                && (case Thin.thinFinCoface f1 (FS FZ :: Fin (Succ (Succ Zero))) of Refl -> True)
                 && (case Thin.thinFin (Thin.cofaceThin two f1) (FS FZ :: Fin (Succ (Succ Zero))) of FS (FS FZ) -> True; _ -> False)
      in decOk && lenOk && uniqOk && shiftOk && finOk && thinOk
 
