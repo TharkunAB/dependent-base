@@ -27,6 +27,7 @@ import Data.Array.Dependent (
     updateArray,
     zipWithArray,
  )
+import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
@@ -57,6 +58,30 @@ buildByLinearSwap =
                             m7 = MA.swap FZ (FS (FS (FS FZ))) m6
                          in MA.freeze m7
         )
+
+-- | Build an unboxed IntArray by linear in-place mutation + swap + zero-copy freeze.
+buildIntByLinearSwap :: IA.IntArray N4
+buildIntByLinearSwap =
+    IA.allocIntArray
+        (Succ (Succ (Succ (Succ Zero))))
+        0
+        ( \m0 ->
+            let m1 = IA.writeMIntArray FZ 10 m0
+                m2 = IA.writeMIntArray (FS FZ) 20 m1
+                m3 = IA.writeMIntArray (FS (FS FZ)) 30 m2
+                m4 = IA.writeMIntArray (FS (FS (FS FZ))) 40 m3
+             in case IA.readMIntArray (FS FZ) m4 of
+                    LPair (Ur v1) m5 ->
+                        let m6 = IA.writeMIntArray (FS FZ) (v1 + 5) m5
+                            m7 = IA.swapMIntArray FZ (FS (FS (FS FZ))) m6
+                         in IA.freezeIntArray m7
+        )
+
+-- | Thaw an IntArray, swap two verified Ix slots in place, and zero-copy freeze.
+swapIntInPlaceAndFreeze :: forall {n :: Nat}. IA.Ix n -> IA.Ix n -> IA.IntArray n -> IA.IntArray n
+swapIntInPlaceAndFreeze i j arr =
+    IA.thawIntArray arr (\marr -> IA.freezeIntArray (IA.swapMIntArrayIx i j marr))
+{-# NOINLINE swapIntInPlaceAndFreeze #-}
 
 main :: IO ()
 main = do
@@ -129,5 +154,59 @@ main = do
                              in MA.freeze m2
                 )
     assertBool "thaw + size + modifyIx + freeze" (toListArray a1 == [40, 25, 34, 10])
+
+    -- Unboxed ByteArray#-backed IntArray + linear MIntArray + zero-copy unsafeFreezeByteArray#
+    let ia0 = buildIntByLinearSwap
+    assertBool "intArray length" (IA.lengthIntArray ia0 == 4)
+    assertBool "intArray list" (IA.toListIntArray ia0 == [40, 25, 30, 10])
+    assertBool "intArray sum" (IA.sumIntArray ia0 == 105)
+    assertBool "intArray foldl" (IA.foldlIntArray (+) 0 ia0 == 105)
+    assertBool "indexIntArray FZ" (IA.indexIntArray FZ ia0 == 40)
+    assertBool "indexIntArrayAt 2" (IA.indexIntArrayAt (Succ (Succ Zero)) (LESucc (LESucc (LESucc LEZero))) ia0 == 30)
+    case (IA.mkIntIx 1 ia0, IA.mkIntIx 3 ia0) of
+        (Just ix1, Just ix3) -> do
+            assertBool "indexIntArrayIx 1" (IA.indexIntArrayIx ix1 ia0 == 25)
+            let iaSwapped = swapIntInPlaceAndFreeze ix1 ix3 ia0
+            assertBool "swapIntInPlaceAndFreeze" (IA.toListIntArray iaSwapped == [40, 10, 30, 25])
+            assertBool "original intArray unchanged" (IA.toListIntArray ia0 == [40, 25, 30, 10])
+        _ -> error "expected valid IntArray Ix"
+    case IA.mkIntIx 4 ia0 of
+        Nothing -> pure ()
+        Just _ -> error "expected Nothing for IntArray out-of-bounds 4"
+    case IA.mkIntIx (-1) ia0 of
+        Nothing -> pure ()
+        Just _ -> error "expected Nothing for IntArray negative index"
+    let iaRep :: IA.IntArray N4
+        iaRep = IA.replicateIntArray (Succ (Succ (Succ (Succ Zero)))) 7
+    assertBool "replicateIntArray" (IA.toListIntArray iaRep == [7, 7, 7, 7])
+    let iaTab :: IA.IntArray N4
+        iaTab = IA.tabulateIxIntArray (Succ (Succ (Succ (Succ Zero)))) (\ix -> IA.ixToInt ix * 3)
+    assertBool "tabulateIxIntArray" (IA.toListIntArray iaTab == [0, 3, 6, 9])
+    let iaTabF :: IA.IntArray N4
+        iaTabF =
+            IA.tabulateIntArray
+                (Succ (Succ (Succ (Succ Zero))))
+                ( \case
+                    FZ -> 100
+                    FS FZ -> 200
+                    FS (FS FZ) -> 300
+                    FS (FS (FS FZ)) -> 400
+                    FS (FS (FS (FS z))) -> case z of {}
+                )
+    assertBool "tabulateIntArray" (IA.toListIntArray iaTabF == [100, 200, 300, 400])
+    assertBool "mapIntArray" (IA.toListIntArray (IA.mapIntArray (* 2) iaTab) == [0, 6, 12, 18])
+    assertBool "zipWithIntArray" (IA.toListIntArray (IA.zipWithIntArray (+) ia0 iaTab) == [40, 28, 36, 19])
+    assertBool "reverseIntArray" (IA.toListIntArray (IA.reverseIntArray ia0) == [10, 30, 25, 40])
+    assertBool "updateIntArray" (IA.toListIntArray (IA.updateIntArray (FS FZ) 99 ia0) == [40, 99, 30, 10])
+    let iaMod =
+            IA.thawIntArray
+                ia0
+                ( \m0 ->
+                    case IA.sizeMIntArray m0 of
+                        LPair (Ur sz) m1 ->
+                            let m2 = IA.modifyMIntArrayIx (IA.finToIx (FS (FS FZ))) (+ sz) m1
+                             in IA.freezeIntArray m2
+                )
+    assertBool "thawIntArray + size + modify + freeze" (IA.toListIntArray iaMod == [40, 25, 34, 10])
 
     putStrLn "dependent-array-laws: ok"

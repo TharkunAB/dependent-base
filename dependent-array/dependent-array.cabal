@@ -21,11 +21,13 @@ build-type: Simple
 library
   exposed-modules:
     Data.Array.Dependent
+    Data.Array.Int.Dependent
     Data.Array.Mutable.Linear.Dependent
     Data.Linear.Dependent
 
   other-modules:
     Data.Array.Dependent.Internal
+    Data.Array.Int.Dependent.Internal
 
   hs-source-dirs: src
   default-language: GHC2024
