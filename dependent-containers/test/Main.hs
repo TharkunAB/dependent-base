@@ -9,6 +9,7 @@ module Main (main) where
 import Control.Exception (ErrorCall, evaluate, try)
 import Data.Bool.Dependent (Bool (..), not (..), (&&))
 import Data.Decision (Dec (..), DecEq (..))
+import Data.Deque.Dependent qualified as Dq
 import Data.Fin.Dependent (Fin (..))
 import Data.Function.Dependent ((.))
 import Data.Graph.Dependent qualified as Graph
@@ -65,7 +66,7 @@ import Data.Tree.Dependent (
 import Data.Tree.RedBlack.Dependent qualified as RB
 import Data.Trie.Dependent qualified as Trie
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Data.Vec.Dependent (Vec (VNil), lookupVec)
+import Data.Vec.Dependent (Vec (..), lookupVec)
 import Prelude (Either (..), IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
@@ -620,5 +621,43 @@ main = do
     assertThrowsStrict
         "Queue.MkQueue front vector"
         (Q.MkQueue (1 :: Nat) Zero LEZero (error "strict-queue-front") VNil :: Q.Queue (1 :: Nat) Int)
+
+    -- Exercise length-indexed banker's Deque (cons/snoc/uncons/unsnoc/head/last/reverse/map/fromList/strictness)
+    let dq0 :: Dq.Deque Zero Int
+        dq0 = Dq.emptyD
+        dq1 = Dq.snocD dq0 20
+        dq2 = Dq.consD 10 dq1
+        dq3 = Dq.snocD dq2 30
+        dq4 = Dq.snocD dq3 40
+        dq5 = Dq.snocD dq4 50
+        dq6 = Dq.consD 0 dq5
+    assertBool "deque empty nullD" (Dq.nullD dq0 && Dq.sizeD dq0 == 0)
+    assertBool "deque sizeD == 6" (not (Dq.nullD dq6) && Dq.sizeD dq6 == 6 && Dq.lengthD dq6 == (6 :: Nat))
+    assertBool "deque headD & lastD" (Dq.headD dq6 == 0 && Dq.lastD dq6 == 50)
+    assertBool "deque toListD" (Dq.toListD dq6 == (0 : 10 : 20 : 30 : 40 : 50 : []))
+    assertBool "deque reverseD" (Dq.toListD (Dq.reverseD dq6) == (50 : 40 : 30 : 20 : 10 : 0 : []))
+    assertBool "deque mapD" (Dq.toListD (Dq.mapD (+ 1) dq4) == (11 : 21 : 31 : 41 : []))
+    -- Drain from front across halving rebalance, then drain from back across halving rebalance
+    case Dq.unconsD dq6 of
+        (a0, dqA) -> case Dq.unconsD dqA of
+            (a1, dqB) -> case Dq.unconsD dqB of
+                (a2, dqC) -> case Dq.unsnocD dqC of
+                    (dqD, z5) -> case Dq.unsnocD dqD of
+                        (dqE, z4) -> case Dq.unsnocD dqE of
+                            (dqF, z3) ->
+                                assertBool
+                                    "deque front+back drain with rebalancing"
+                                    (a0 == 0 && a1 == 10 && a2 == 20 && z5 == 50 && z4 == 40 && z3 == 30 && Dq.nullD dqF)
+    case Dq.fromListD ((1 :: Int) : 2 : 3 : 4 : 5 : []) of
+        Pair n dqFrom ->
+            assertBool
+                "deque fromListD/toVecD/fromVecD/Eq"
+                (n == (5 :: Nat) && Dq.toListD dqFrom == (1 : 2 : 3 : 4 : 5 : []) && Dq.fromVecD n (Dq.toVecD dqFrom) == dqFrom)
+    assertThrowsStrict
+        "Deque.DDeep front vector"
+        (Dq.DDeep Zero Zero (error "strict-deque-front") (VCons (1 :: Int) VNil) :: Dq.Deque (2 :: Nat) Int)
+    assertThrowsStrict
+        "Deque.DDeep rear vector"
+        (Dq.DDeep Zero Zero (VCons (1 :: Int) VNil) (error "strict-deque-rear") :: Dq.Deque (2 :: Nat) Int)
 
     putStrLn "dependent-containers-laws: ok"

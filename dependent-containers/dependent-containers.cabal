@@ -20,6 +20,7 @@ build-type: Simple
 
 library
   exposed-modules:
+    Data.Deque.Dependent
     Data.Graph.Dependent
     Data.Heap.Dependent
     Data.IntMap.Dependent
