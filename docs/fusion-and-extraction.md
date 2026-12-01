@@ -251,3 +251,35 @@ $wswapIntInPlaceAndFreeze = \ @n i j ww ->
   single `cloneArray#` primop and `sliceIntArray` multiplies by literal `8#`
   and compiles to `newByteArray#` + `copyByteArray#` + `unsafeFreezeByteArray#`
   with zero runtime bounds checks.
+
+## 4. Effect stacks (`dependent-transformers`, `dependent-mtl`) and STM invariants (`dependent-stm`)
+
+### Accumulating `WriterT` and FunExt-free capability lifting
+
+- `Control.Monad.Trans.Writer.Dependent` represents `WriterT w m a` as an
+  accumulator-passing function `w -> m (a, w)` starting from `wMempty` in
+  `runWriterT`. This avoids quadratic left-nested log appends and lets
+  `LawfulMonad` and `LawfulMonadTrans` compose with erased continuations
+  without function extensionality.
+- Erasing the value index in `mLeftId` and `liftReturn` and providing erased
+  left congruence (`mBindCongL`) in `LawfulMonad` allow all four capability
+  classes in `dependent-mtl` (`LawfulMonadReader`, `LawfulMonadState`,
+  `LawfulMonadError`, `LawfulMonadWriter`) to lift their algebraic laws across
+  arbitrary stack permutations of `IdentityT`, `ReaderT`, `StateT`, `ExceptT`,
+  and `WriterT` without `foreach` runtime witnesses on intermediate
+  computations.
+
+### Zero-bit size equalities in `dependent-stm`
+
+- `Control.Concurrent.STM.Invariant.Dependent` builds `InvTVar a p` directly on
+  `GHC.Conc.Sync.TVar (Sigma a p)` with zero external transitive dependencies.
+  Every transactional read exposes the invariant witness `p x`, and every write
+  or blocking `waitUpdateInvTVar` transition statically requires a proof for
+  the replacement state.
+- `Control.Concurrent.STM.TBQueue.Dependent` stores a two-list FIFO queue
+  `BoundedQueue cap a` with cached size `sz`, zero-bit equality coercion
+  `sz ~ plus backLen frontLen`, and bound witness `LE sz cap`. Putting
+  `backLen` on the left of `plus` makes `tryEnqueueBounded` strictly O(1) with
+  zero arithmetic proof traversal, while `DTBQueue` enforces positive capacity
+  `LTNat Zero cap` at allocation time and zero-bit `cap ~ cap0` inside
+  `MkDTBQueue`.

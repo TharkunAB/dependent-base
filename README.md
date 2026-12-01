@@ -6,7 +6,9 @@ This repository hosts the core standard library monorepo for Dependent Haskell:
 - **`dependent-math`** (`dependent-math/`): isomorphisms and equivalences, order and relation theory, algebraic structures with verified laws, fixed points, abstract rewriting systems, and category theory.
 - **`dependent-containers`** (`dependent-containers/`): intrinsically verified sorted lists, zero-bit bound-indexed BST, balanced AVL, and Red-Black trees, zero-bit Leftist priority queues with verified `heapSort`, binary radix tries (`NatMap`/`NatSet`), big-endian machine-word Patricia tries (`IntMap`/`IntSet`), size-indexed 2-3 finger trees, ordered maps and sets, and certified rose trees.
 - **`dependent-array`** (`dependent-array/`): length-indexed immutable arrays and linear mutable arrays (both boxed `Array#` and unboxed `ByteArray#` `IntArray`) combining `-XDependentTypes` (total bounds-checked `Fin`/`LTNat`/`Ix` indexing and bulk `append`/`slice`) with `-XLinearTypes` (in-place mutation and zero-copy safe `freeze`).
-- **`dependent-transformers`** (`dependent-transformers/`): composable verified monad transformers (`IdentityT`, `ReaderT`, `StateT`, `ExceptT`) with FunExt-free setoid monad laws, Moggi/Liang-Hudak-Jones transformer lifting laws, and Reader/Put-Get State/Exception algebraic laws.
+- **`dependent-transformers`** (`dependent-transformers/`): composable verified monad transformers (`IdentityT`, `ReaderT`, `StateT`, `ExceptT`, accumulating `WriterT`) with FunExt-free setoid monad laws, Moggi/Liang-Hudak-Jones transformer lifting laws, and Reader/Put-Get State/Exception/Writer algebraic laws.
+- **`dependent-mtl`** (`dependent-mtl/`): lawful mtl-style capability classes (`LawfulMonadReader`, `LawfulMonadState`, `LawfulMonadError`, `LawfulMonadWriter`) with verified effect laws that lift automatically across arbitrary stacks of `IdentityT`, `ReaderT`, `StateT`, `ExceptT`, and `WriterT` without function extensionality.
+- **`dependent-stm`** (`dependent-stm/`): zero-extra-dependency Software Transactional Memory primitives built directly on `GHC.Conc.Sync` from `base`, providing invariant-carrying transactional variables (`InvTVar`), transactional synchronizing cells (`DTMVar`), and capacity-indexed bounded FIFO queues (`DTBQueue`) enforcing positive capacity and `0 <= size <= cap` statically inside every transaction.
 
 `dependent-base` follows the module organization of [`linear-base`](https://github.com/tweag/linear-base): modules re-export GHC `base` runtime datatypes directly (`Bool`, `Maybe`, `Either`, `(,)`, `[]`, `NonEmpty`, `Ordering`, `Void`, `(:~:)`, `(:~~:)`, `Sigma`, `Exists`) without wrapper types or data copying, and pair them with certified total operations and proof combinators.
 
@@ -107,11 +109,29 @@ plusZeroSucc = plusZero . Succ
 
 | Module | Contents |
 | --- | --- |
-| `Control.Monad.Lawful.Dependent` | FunExt-free setoid monad (`LawfulMonad`) and transformer (`LawfulMonadTrans`) classes, type-level bridges (`MonadEq`, `PureOp`, `BindOp`, `LiftOp`), and verified base instances (`Identity`, `Maybe`, `Either`) |
+| `Control.Monad.Lawful.Dependent` | FunExt-free setoid monad (`LawfulMonad`) and transformer (`LawfulMonadTrans`) classes with erased `mLeftId`, `liftReturn`, and `mBindCongL`, type-level bridges (`MonadEq`, `PureOp`, `BindOp`, `LiftOp`), and verified base instances (`Identity`, `Maybe`, `Either`) |
 | `Control.Monad.Trans.Identity.Dependent` | Verified `IdentityT` transformer with `LawfulMonad` and `LawfulMonadTrans` (`liftReturn`, `liftBind`) instances |
 | `Control.Monad.Trans.Reader.Dependent` | Verified `ReaderT` transformer with pointwise `ReaderTEq`, `ask`/`asks`/`local`, lifting laws, and Reader algebraic laws (`localId`, `localComp`, `askLocal`, `askBindDrop`) |
 | `Control.Monad.Trans.State.Dependent` | Verified `StateT` transformer with pointwise `StateTEq`, `get`/`put`/`gets`/`modify`/`evalStateT`/`execStateT`, lifting laws, and all four Put-Get laws (`putPut`, `putGet`, `getPut`, `getGet`) |
 | `Control.Monad.Trans.Except.Dependent` | Verified `ExceptT` transformer with `ExceptTEq`, `throwE`/`catchE`, lifting laws, and exception algebraic laws (`throwBind`, `catchPure`, `catchThrow`, `catchAssoc`) |
+| `Control.Monad.Trans.Writer.Dependent` | Verified accumulating `WriterT` transformer with `LawfulMonoid` (`[a]`, `Nat`), pointwise `WriterTEq`, `tell`/`listen`/`pass`/`runWriterT`/`execWriterT`, lifting laws, and Writer algebraic laws (`tellMempty`, `tellAppend`, `listenPure`, `listenTell`, `passPureId`) |
+
+### `dependent-mtl`
+
+| Module | Contents |
+| --- | --- |
+| `Control.Monad.Reader.Class.Dependent` | `LawfulMonadReader` (`mAsk`, `mAsks`, `mLocal`) with verified laws (`mrLocalId`, `mrLocalComp`, `mrAskLocal`, `mrAskBindDrop`) and lifting instances across `ReaderT`, `IdentityT`, `StateT`, `ExceptT`, and `WriterT` |
+| `Control.Monad.State.Class.Dependent` | `LawfulMonadState` (`mGet`, `mPut`, `mGets`, `mModify`) with verified Put-Get laws (`msPutPut`, `msPutGet`, `msGetPut`, `msGetGet`) and lifting instances across `StateT`, `IdentityT`, `ReaderT`, `ExceptT`, and `WriterT` |
+| `Control.Monad.Error.Class.Dependent` | `LawfulMonadError` (`mThrowError`, `mCatchError`) with verified exception laws (`meThrowBind`, `meCatchPure`, `meCatchThrow`, `meCatchAssoc`) and lifting instances across `Either`, `ExceptT`, `IdentityT`, `ReaderT`, `StateT`, and `WriterT` |
+| `Control.Monad.Writer.Class.Dependent` | `LawfulMonadWriter` (`mWriter`, `mTell`, `mListen`, `mPass`) with verified Writer laws (`mwTellMempty`, `mwTellAppend`, `mwListenPure`, `mwListenTell`, `mwPassPureId`) and lifting instances across `WriterT`, `IdentityT`, `ReaderT`, `StateT`, and `ExceptT` |
+
+### `dependent-stm`
+
+| Module | Contents |
+| --- | --- |
+| `Control.Concurrent.STM.Dependent` | Umbrella re-exporting `STM`, `TVar`, `atomically`, `retry`, `orElse`, `InvTVar`, `DTMVar`, and `DTBQueue` |
+| `Control.Concurrent.STM.Invariant.Dependent` | `checkSTM`, invariant-carrying `InvTVar a p` (`newInvTVar`, `readInvTVar`, `writeInvTVar`, `modifyInvTVar`, `stateInvTVar`, `waitUntilInvTVar`, `waitUpdateInvTVar`), and synchronizing `DTMVar` |
+| `Control.Concurrent.STM.TBQueue.Dependent` | Capacity-indexed two-list FIFO `DTBQueue cap a` requiring `LTNat Zero cap` at creation and preserving `LE sz cap` inside every STM transaction (`writeDTBQueue`, `readDTBQueue`, `tryWriteDTBQueue`, `tryReadDTBQueue`, `peekDTBQueue`, `lengthDTBQueue`, `capacityDTBQueue`, `isEmptyDTBQueue`, `isFullDTBQueue`, `flushDTBQueue`) |
 
 ## Building and testing
 
@@ -148,8 +168,8 @@ cabal test --with-compiler=/path/to/ghc dependent-base
 ### Future packages
 
 - **Primitive arrays (`dependent-array` expansion)**: `Prim`-polymorphic unboxed `ByteArray#` arrays (`Double`, `Word`, `Int64`) and O(1) in-place sorting/partitioning.
-- **Monad transformer expansion (`dependent-transformers`)**: `WriterT`, `RWST`, `ContT`, and `dependent-mtl` class lifts.
-- **Longer-term libraries**: `dependent-stm`.
+- **Monad transformer expansion (`dependent-transformers`, `dependent-mtl`)**: `RWST`, `ContT`, and `LawfulMonadRWS` / `LawfulMonadCont` capability lifts.
+- **STM expansion (`dependent-stm`)**: transactional arrays (`DTArray`), broadcast channels (`DTChan`), and multi-variable relational invariants across `InvTVar` groups.
 
 ## License
 
