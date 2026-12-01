@@ -67,6 +67,9 @@ plusZeroSucc = plusZero . Succ
 | --- | --- |
 | `Data.Iso.Dependent` | `Iff`, `Embed`, `Iso` (`MkIso`), `FunExt`, combinators (`isoRefl`, `isoSym`, `isoTrans`), structural congruences (`Either`, `(,)`, `Maybe`, `[]`, `Vec`), type-semiring isomorphisms, and exponential `Iff` equivalences |
 | `Data.Relation.Dependent` | `Rel`, relation properties, `EquivalenceBundle`, `PreorderBundle`, `PartialOrderBundle`, `OrdW`, `NotGT`, `IsTotalOrder`, `TotalOrderBundle`, canonical `Nat`/`Bool`/`Ordering` total orders, and impredicative `Leibniz` equality |
+| `Data.Nat.Order.Dependent` | Peano `LE`/`LTNat` order algebra, transitivity and weakening laws, constructive trichotomy (`Tri`) and dichotomy (`Dich`), constructive apartness (`Neq`), and additive order monotonicity |
+| `Data.Lattice.FixedPoint.Dependent` | Finite-height Kleene / Knaster-Tarski least prefixed points (`leastPrefixedPoint`) and dual greatest postfixed points (`greatestPostfixedPoint`) with slack-measure termination, soundness/minimality proofs, and pointwise list lifting (`ListLE`, `listSlack`) |
+| `Data.Relation.Rewriting.Dependent` | Abstract Rewriting Systems: reflexive-transitive closure (`Star`), convertibility (`Conv`), joinability (`Join`), deterministic normal-form uniqueness, Takahashi complete-development confluence chain, sandwich confluence, and 0-or-1-step weak simulation lifting |
 | `Data.Algebra.Dependent` | Law records (`IsSemigroup`, `IsMonoid`, `IsCommutativeMonoid`, `IsSemiring`), first-class bundles, homomorphisms (`IsSemigroupHom`, `IsMonoidHom`), generic laws (identity uniqueness, homomorphism composition), and canonical `Nat`/`Bool`/`[]`/`Ordering` instances |
 | `Data.Category.Dependent` | `Category` class, `MorEq`/`IdMor`/`CompMor` open type families, `CatIso`, `Hask`, `Discrete`, `Preorder`, `Op`, `Prod`, erased-function `IsFunctor` and `IsNatTrans` bundles, and `Maybe`/`[]`/`Vec` functors and natural transformations |
 
@@ -76,6 +79,9 @@ plusZeroSucc = plusZero . Succ
 | --- | --- |
 | `Data.List.Sorted.Dependent` | Comparator-polymorphic `Sorted`, `SortedList`, inductive `Perm`, `decSorted`, and certified insertion sort (`insertSortSorted`, `insertSortPerm`) |
 | `Data.Tree.BST.Dependent` | Extended bounds (`Ext`, `cmpExt`), intrinsically bound-indexed `BST`, and the promotable `PlainBST` model with lookup laws (`lookupPlainEmpty`, `lookupPlainInsertSame`, `lookupPlainInsertOther`) |
+| `Data.Tree.AVL.Dependent` | Intrinsically bound-indexed and height-balanced AVL trees (`AVL`, `Balance`, all four LL/LR/RL/RR rotations) and height-erased `AVLMap` |
+| `Data.NatMap.Dependent` | Canonical binary natural keys (`Pos`, `BinNat`), sparse O(log k) binary radix tries (`PosMap`, `NatMap`) with pruning deletion, and verified lookup/insert/delete/map specification laws |
+| `Data.Sequence.Dependent` | Size-indexed 2-3 finger trees (`Seq`, `FingerTree`) with O(1) amortized `consSeq`/`snocSeq`/`viewLSeq`/`viewRSeq`, total non-empty `headSeq`/`lastSeq`, and O(log n) total bounds-checked `indexSeq` |
 | `Data.Map.Dependent` | Intrinsically ordered finite maps (`Map`) backed by `BST` |
 | `Data.Set.Dependent` | Intrinsically ordered finite sets (`Set`) backed by unit-valued `Map` |
 | `Data.Tree.Dependent` | Certified rose trees (`Tree`), `AllTree`/`AnyTree` predicates and decision procedures, and verified size and functor laws |
@@ -99,21 +105,19 @@ cabal test --with-compiler=/path/to/ghc dependent-base
 
 ### Efficient code extraction and fusion
 
-- Keep runtime execution cost on par with ordinary Haskell by erasing proofs and zero-overhead type indices while preserving GHC optimizations.
-- Develop fusion-preserving dependently typed list operations (`build`/`foldr` rewrite rules paired with certified equations) so verified list code retains GHC list fusion.
+- See [docs/fusion-and-extraction.md](docs/fusion-and-extraction.md) for `-O2` Core and rule-firing measurements covering shortcut list fusion (`build`/`foldr` alongside certified equations) and erased-proof runtime extraction.
+- Next steps: machine-word (`Int#`/`Word#`) cached measures behind erased `Nat` indices, zero-bit/erased proof fields in retained constructors, and fusion-preserving certified list pipelines.
 
-### `dependent-math` expansions
+### `dependent-math` next additions
 
-- **Peano order algebra and apartness**: strict/non-strict order laws (`Lt`, `Le`), constructive trichotomy and dichotomy, constructive apartness (`Neq`), and additive order monotonicity.
-- **Constructive finite-height lattice fixed points**: Kleene / Knaster-Tarski least and greatest prefixed points with slack-measure termination, soundness/minimality proofs, and pointwise lifting over lists and tables.
-- **Abstract Rewriting Systems (ARS)**: reflexive-transitive closure (`Star`), joinability (`Join`), Takahashi complete-development confluence (triangle, diamond, strip, Church-Rosser), and weak simulation lifting.
-- **Indexed list lookup and order-preserving injections**: `Lookup`, `Len`, `Insert`, and simplicial thinning/thickening (`Delta_+`) commutation and cancellation laws.
+- **Indexed list lookup and order-preserving injections**: `Lookup`, `Len`, `Insert`, and simplicial thinning/thickening (`Delta_+`) commutation and cancellation laws (including `Fin`-indexed `thin`/`thickFin`).
+- **Ordered monoids and join-semilattices**: bounded finite-chain and join-semilattice algebraic bundles composing with `Data.Lattice.FixedPoint.Dependent`.
 
-### `dependent-containers` expansions
+### `dependent-containers` next additions
 
-- **Balanced search trees**: AVL, red-black, or weight-balanced trees behind the `Map`/`Set` interface.
-- **Radix / Patricia tries**: `IntMap`/`IntSet` and `NatMap`/`NatSet`.
-- **Measured finger trees**: `Data.Sequence.Dependent` with size and measure annotations.
+- **Balanced `Map`/`Set` migration and deletion**: expose `AVL` (and red-black / weight-balanced) deletion and set operations (`union`, `intersection`, `difference`).
+- **Machine-word Patricia tries**: `IntMap`/`IntSet` backed by big-endian Patricia tries over machine words.
+- **Finger-tree concatenation and splitting**: O(log(min(m, n))) `appendSeq` (`><`) and `splitAtSeq` on `Data.Sequence.Dependent`.
 
 ### Future packages
 
