@@ -399,7 +399,31 @@ checkFixedPoint =
                 )
         gfpOk = case Lfp.greatestPostfixedPoint boolDownSys True BBT of
             Pair fp _ -> not fp
-     in tierOk && upOk && lfpOk && gfpOk
+        -- Invariant-guarded LFP over fixed-length 2-element Bool lists (only states of length 2 satisfy inv)
+        invSys :: Lfp.InvFiniteHeightSystem [Bool] (\xs -> Thin.Len xs (Succ (Succ Zero))) (\q -> Lfp.ListLE BoolLE (stepFlagsUp q) q) (Lfp.ListLE BoolLE) stepFlagsUp (Lfp.listSlack boolSlackUp)
+        invSys =
+            Lfp.MkInvFiniteHeightSystem
+                (\xs -> Reveal (stepFlagsUp xs) Refl)
+                (\xs -> Reveal (Lfp.listSlack boolSlackUp xs) Refl)
+                ( \_ len2 -> case len2 of
+                    Thin.LenCons (Thin.LenCons Thin.LenNil) -> Thin.LenCons (Thin.LenCons Thin.LenNil)
+                )
+                (\xs _ -> flagsUpInfl xs)
+                (\_ _ _ qPre xLeQ -> Lfp.listLETrans boolLETrans (flagsUpMono xLeQ) qPre)
+                (\x y _ _ -> Lfp.listDecEqLe boolDecEqLe x y)
+                (\x y _ _ -> Lfp.listSlackStrict boolSlackUp (\b -> Reveal (boolSlackUp b) Refl) boolDecEqLe boolSlackUpLe boolSlackUpLt x y)
+        invLfpOk =
+            case Lfp.invLeastPrefixedPoint
+                invSys
+                [False, False]
+                (Thin.LenCons (Thin.LenCons Thin.LenNil))
+                ( \_ qPre -> case qPre of
+                    Lfp.ListLECons b0 (Lfp.ListLECons b1 Lfp.ListLENil) ->
+                        Lfp.ListLECons (boolBotFromLe b0) (Lfp.ListLECons (boolBotFromLe b1) Lfp.ListLENil)
+                    _ -> error "shape"
+                ) of
+                Pair fp (Lfp.MkIsInvLeastPrefixedPoint _ Refl _) -> fp == [True, True]
+     in tierOk && upOk && lfpOk && gfpOk && invLfpOk
 
 data BoolLeTop (x :: Bool) (y :: Bool) where
     BTF :: BoolLeTop False y
@@ -435,6 +459,28 @@ parReflDiamond PRRefl xz = Rw.MkJoin1 xz PRRefl
 parReflDiamond xy PRRefl = Rw.MkJoin1 PRRefl xy
 parReflDiamond PRStep PRStep = Rw.MkJoin1 PRRefl PRRefl
 
+parTriangleR :: Rw.TriangleR ParDec (\_ -> Zero)
+parTriangleR _ ParStay = ParToZero
+parTriangleR _ ParToZero = ParStay
+
+parTarget :: Rw.StepTarget ParDec
+parTarget x ParStay = Reveal x Refl
+parTarget _ ParToZero = Reveal Zero Refl
+
+parReflTarget :: Rw.StepTarget ParRefl
+parReflTarget x step = case step of
+    PRRefl -> Reveal x Refl
+    PRStep -> case x of
+        Succ n -> Reveal n Refl
+
+parReflSource :: Rw.StepSource ParRefl
+parReflSource x step = case step of
+    PRRefl -> Reveal x Refl
+    PRStep -> Reveal (Succ x) Refl
+
+parReflDiamondR :: Rw.DiamondR ParRefl
+parReflDiamondR _ = parReflDiamond
+
 checkRewriting :: Bool
 checkRewriting =
     let twoToZero :: Rw.Star DecStep (Succ (Succ Zero)) Zero
@@ -463,7 +509,24 @@ checkRewriting =
         simOk = case Rw.simWeakToStar @(\_ -> Zero) (\DecByOne -> Rw.OptZero :: Rw.OptStep DecStep Zero Zero) twoToZero of
             Rw.StarRefl -> True
             Rw.StarStep _ _ -> False
-     in detOk && crOk && jtOk && simOk && nfUniqueOk && case confDec twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True
+        confParR :: Rw.ConfluentR ParDec
+        confParR = Rw.triangleToConfluentR @(\_ -> Zero) parTarget parTriangleR
+        confParReflR :: Rw.ConfluentR ParRefl
+        confParReflR = Rw.diamondToConfluentR parReflTarget parReflDiamondR
+        confDecR :: Rw.ConfluentR DecStep
+        confDecR =
+            Rw.sandwichedConfluentR
+                (\DecByOne -> PRStep)
+                (\case PRRefl -> Rw.StarRefl; PRStep -> Rw.starSingle DecByOne)
+                confParReflR
+        retOk =
+            (case confParR (Succ (Succ Zero)) (Rw.starSingle ParToZero) (Rw.starSingle ParStay) of Rw.MkJoin _ _ -> True)
+                && (case Rw.joinTransR confParR Zero (Rw.MkJoin (Rw.starSingle ParToZero) Rw.StarRefl) (Rw.MkJoin Rw.StarRefl (Rw.starSingle ParToZero)) of Rw.MkJoin _ _ -> True)
+                && (case confDecR (Succ (Succ Zero)) twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True)
+                && ( case Rw.confluentToChurchRosserR parReflTarget parReflSource confParReflR (Succ Zero) (Rw.ConvFwd PRStep (Rw.ConvBwd PRStep Rw.ConvRefl)) of
+                        Rw.MkJoin _ _ -> True
+                   )
+     in detOk && crOk && jtOk && simOk && nfUniqueOk && retOk && case confDec twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True
 
 checkThinning :: Bool
 checkThinning =
@@ -499,9 +562,16 @@ checkThinning =
                 && (case Thin.lookupUnique lkThicked lk1 of Refl -> True)
         shiftOk =
             (case Thin.shiftVarLt two one (LESucc (LESucc LEZero)) of Refl -> True)
+                && (case Thin.shiftVarLtE (LESucc (LESucc LEZero) :: NatOrd.LTNat (Succ Zero) (Succ (Succ Zero))) of Refl -> True)
                 && (case Thin.shiftVarGe one two (LESucc LEZero) of Refl -> True)
+                && (case Thin.shiftVarGeE (LESucc LEZero :: LE (Succ Zero) (Succ (Succ Zero))) of Refl -> True)
                 && (case Thin.shiftVarShiftVar one two three (LESucc LEZero) of Refl -> True)
+                && (case Thin.shiftVarShiftVarE (LESucc LEZero :: LE (Succ Zero) (Succ (Succ Zero))) three of Refl -> True)
+                && (case Thin.shiftVarMonoLeE two (LESucc LEZero :: LE (Succ Zero) (Succ (Succ Zero))) of LESucc _ -> True)
+                && (case Thin.shiftVarMonoLtE two (LESucc (LESucc LEZero) :: NatOrd.LTNat (Succ Zero) (Succ (Succ Zero))) of LESucc _ -> True)
                 && (case Thin.thickEq two of Refl -> True)
+                && (case Thin.thickLtE (LESucc (LESucc LEZero) :: NatOrd.LTNat (Succ Zero) (Succ (Succ Zero))) of Refl -> True)
+                && (case Thin.thickGtE (LESucc LEZero :: LE (Succ Zero) (Succ (Succ Zero))) of Refl -> True)
                 && (case Thin.thickShiftVar one two of Refl -> True)
                 && (case Thin.shiftVarThick one three two Refl of Refl -> True)
         f0 :: Fin (Succ (Succ (Succ Zero)))

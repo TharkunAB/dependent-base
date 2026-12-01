@@ -34,16 +34,23 @@ module Data.List.Thinning.Dependent (
     shiftVar (..),
     thick (..),
     shiftVarLt,
+    shiftVarLtE,
     shiftVarGe,
+    shiftVarGeE,
     leShiftVar,
     shiftVarNotEq,
     shiftVarInj,
     shiftVarMonoLe,
+    shiftVarMonoLeE,
     shiftVarMonoLt,
+    shiftVarMonoLtE,
     shiftVarShiftVar,
+    shiftVarShiftVarE,
     thickEq,
     thickLt,
+    thickLtE,
     thickGt,
+    thickGtE,
     thickShiftVar,
     shiftVarThick,
 
@@ -205,11 +212,21 @@ shiftVarLt Zero _ lt = case lt of {}
 shiftVarLt (Succ _) Zero _ = Refl
 shiftVarLt (Succ c) (Succ i) (LESucc lt) = congSucc (shiftVarLt c i lt)
 
+-- | Erased-index variant of 'shiftVarLt' recursing directly on @LTNat i c@.
+shiftVarLtE :: forall {c :: Nat} {i :: Nat}. LTNat i c -> shiftVar c i :~: i
+shiftVarLtE (LESucc LEZero) = Refl
+shiftVarLtE (LESucc lt@(LESucc _)) = congSucc (shiftVarLtE lt)
+
 -- | At or above cutoff @c@, 'shiftVar' adds one.
 shiftVarGe :: foreach (c :: Nat) -> foreach (i :: Nat) -> LE c i -> shiftVar c i :~: Succ i
 shiftVarGe Zero _ _ = Refl
 shiftVarGe (Succ _) Zero le = case le of {}
 shiftVarGe (Succ c) (Succ i) (LESucc le) = congSucc (shiftVarGe c i le)
+
+-- | Erased-index variant of 'shiftVarGe' recursing directly on @LE c i@.
+shiftVarGeE :: forall {c :: Nat} {i :: Nat}. LE c i -> shiftVar c i :~: Succ i
+shiftVarGeE LEZero = Refl
+shiftVarGeE (LESucc le) = congSucc (shiftVarGeE le)
 
 -- | Shifting never decreases an index.
 leShiftVar :: foreach (c :: Nat) -> foreach (i :: Nat) -> LE i (shiftVar c i)
@@ -248,6 +265,16 @@ shiftVarMonoLe (Succ _) Zero Zero LEZero = LEZero
 shiftVarMonoLe (Succ _) Zero (Succ _) LEZero = LEZero
 shiftVarMonoLe (Succ c) (Succ i) (Succ j) (LESucc le) = LESucc (shiftVarMonoLe c i j le)
 
+-- | Erased-endpoint variant of 'shiftVarMonoLe' requiring only the cutoff @c@.
+shiftVarMonoLeE ::
+    forall {i :: Nat} {j :: Nat}.
+    foreach (c :: Nat) ->
+    LE i j ->
+    LE (shiftVar c i) (shiftVar c j)
+shiftVarMonoLeE Zero le = LESucc le
+shiftVarMonoLeE (Succ _) LEZero = LEZero
+shiftVarMonoLeE (Succ c) (LESucc le) = LESucc (shiftVarMonoLeE c le)
+
 -- | 'shiftVar' is strictly monotone with respect to 'LTNat'.
 shiftVarMonoLt ::
     foreach (c :: Nat) ->
@@ -259,6 +286,16 @@ shiftVarMonoLt Zero _ _ lt = LESucc lt
 shiftVarMonoLt (Succ _) Zero Zero lt = case lt of {}
 shiftVarMonoLt (Succ _) Zero (Succ _) _ = ltZeroSucc
 shiftVarMonoLt (Succ c) (Succ i) (Succ j) (LESucc lt) = LESucc (shiftVarMonoLt c i j lt)
+
+-- | Erased-endpoint variant of 'shiftVarMonoLt' requiring only the cutoff @c@.
+shiftVarMonoLtE ::
+    forall {i :: Nat} {j :: Nat}.
+    foreach (c :: Nat) ->
+    LTNat i j ->
+    LTNat (shiftVar c i) (shiftVar c j)
+shiftVarMonoLtE Zero lt = LESucc lt
+shiftVarMonoLtE (Succ _) (LESucc LEZero) = ltZeroSucc
+shiftVarMonoLtE (Succ c) (LESucc lt@(LESucc _)) = LESucc (shiftVarMonoLtE c lt)
 
 {- | Simplicial coface identity: for @c1 <= c2@, shifting at @c1@ and then at
 @Succ c2@ equals shifting at @c2@ and then at @c1@.
@@ -275,6 +312,16 @@ shiftVarShiftVar (Succ _) (Succ _) Zero (LESucc _) = Refl
 shiftVarShiftVar (Succ c1) (Succ c2) (Succ i) (LESucc le) =
     congSucc (shiftVarShiftVar c1 c2 i le)
 
+-- | Erased-cutoff variant of 'shiftVarShiftVar' recursing directly on @LE c1 c2@.
+shiftVarShiftVarE ::
+    forall {c1 :: Nat} {c2 :: Nat}.
+    LE c1 c2 ->
+    foreach (i :: Nat) ->
+    shiftVar (Succ c2) (shiftVar c1 i) :~: shiftVar c1 (shiftVar c2 i)
+shiftVarShiftVarE LEZero _ = Refl
+shiftVarShiftVarE (LESucc _) Zero = Refl
+shiftVarShiftVarE (LESucc le) (Succ i) = congSucc (shiftVarShiftVarE le i)
+
 -- | Thickening a cutoff against itself returns 'Nothing'.
 thickEq :: foreach (c :: Nat) -> thick c c :~: Nothing
 thickEq Zero = Refl
@@ -288,11 +335,23 @@ thickLt (Succ _) Zero _ = Refl
 thickLt (Succ c) (Succ i) (LESucc lt) = case thickLt c i lt of
     Refl -> Refl
 
+-- | Erased-index variant of 'thickLt' recursing directly on @LTNat i c@.
+thickLtE :: forall {c :: Nat} {i :: Nat}. LTNat i c -> thick c i :~: Just i
+thickLtE (LESucc LEZero) = Refl
+thickLtE (LESucc lt@(LESucc _)) = case thickLtE lt of
+    Refl -> Refl
+
 -- | Thickening @Succ i@ when @c <= i@ lowers it to @Just i@.
 thickGt :: foreach (c :: Nat) -> foreach (i :: Nat) -> LE c i -> thick c (Succ i) :~: Just i
 thickGt Zero _ LEZero = Refl
 thickGt (Succ _) Zero le = case le of {}
 thickGt (Succ c) (Succ i) (LESucc le) = case thickGt c i le of
+    Refl -> Refl
+
+-- | Erased-index variant of 'thickGt' recursing directly on @LE c i@.
+thickGtE :: forall {c :: Nat} {i :: Nat}. LE c i -> thick c (Succ i) :~: Just i
+thickGtE LEZero = Refl
+thickGtE (LESucc le) = case thickGtE le of
     Refl -> Refl
 
 -- | Thickening after shifting at the same cutoff cancels identically.

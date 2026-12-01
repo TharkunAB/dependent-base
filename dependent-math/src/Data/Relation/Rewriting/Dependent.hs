@@ -39,7 +39,7 @@ module Data.Relation.Rewriting.Dependent (
     starToConv,
     joinToConv,
 
-    -- * Takahashi confluence chain
+    -- * Takahashi confluence chain (erased endpoints)
     Join1 (..),
     StripJoin (..),
     Triangle,
@@ -56,6 +56,23 @@ module Data.Relation.Rewriting.Dependent (
     confluentUniqueNF,
     sandwichedConfluent,
 
+    -- * Takahashi confluence chain (retained endpoints)
+    StepTarget,
+    StepSource,
+    TriangleR,
+    DiamondR,
+    StripR,
+    ConfluentR,
+    triangleToDiamondR,
+    diamondToStripR,
+    stripToConfluentR,
+    diamondToConfluentR,
+    triangleToConfluentR,
+    joinTransR,
+    confluentToChurchRosserR,
+    confluentUniqueNFR,
+    sandwichedConfluentR,
+
     -- * 0-or-1-step weak simulation lifting
     OptStep (..),
     optToStar,
@@ -64,7 +81,7 @@ module Data.Relation.Rewriting.Dependent (
 
 import Data.Decision (Not, absurd)
 import Data.Kind (Type)
-import Data.Type.Equality.Dependent (U, (:~:) (Refl))
+import Data.Type.Equality.Dependent (Inspect (..), U, (:~:) (Refl))
 import Prelude ()
 
 -- | Reflexive-transitive closure of a binary reduction relation @r@.
@@ -360,6 +377,145 @@ sandwichedConfluent ::
     Confluent r
 sandwichedConfluent toP fromP confP xy xz =
     case confP (starMap toP xy) (starMap toP xz) of
+        MkJoin yw zw -> MkJoin (starIdem (starMap fromP yw)) (starIdem (starMap fromP zw))
+
+-- | Target-recovery callback producing a runtime retained witness for the right endpoint of @r x y@.
+type StepTarget (r :: a -> a -> Type) =
+    forall {y :: a}. foreach (x :: a) -> r x y -> Inspect y
+
+-- | Source-recovery callback producing a runtime retained witness for the left endpoint of @r y x@.
+type StepSource (r :: a -> a -> Type) =
+    forall {y :: a}. foreach (x :: a) -> r y x -> Inspect y
+
+-- | Retained-endpoint Takahashi triangle property for complete development @dev@.
+type TriangleR (r :: a -> a -> Type) (dev :: a %U -> a) =
+    forall {y :: a}. foreach (x :: a) -> r x y -> r y (dev x)
+
+-- | Retained-endpoint single-step diamond property for @r@.
+type DiamondR (r :: a -> a -> Type) =
+    forall {y :: a} {z :: a}. foreach (x :: a) -> r x y -> r x z -> Join1 r y z
+
+-- | Retained-endpoint strip property for @r@.
+type StripR (r :: a -> a -> Type) =
+    forall {y :: a} {z :: a}. foreach (x :: a) -> r x y -> Star r x z -> StripJoin r y z
+
+-- | Retained-endpoint confluence of @r@: every multi-step peak from retained @x@ is joinable.
+type ConfluentR (r :: a -> a -> Type) =
+    forall {y :: a} {z :: a}. foreach (x :: a) -> Star r x y -> Star r x z -> Join r y z
+
+-- | Retained-endpoint Takahashi lemma: 'TriangleR' implies 'DiamondR'.
+triangleToDiamondR ::
+    forall {a} {r :: a -> a -> Type} (dev :: a %U -> a).
+    TriangleR r dev ->
+    DiamondR r
+triangleToDiamondR tri x xy xz = MkJoin1 (tri x xy) (tri x xz)
+
+-- | Retained-endpoint strip lemma from 'DiamondR' and a target-recovery callback.
+diamondToStripR ::
+    forall {a} {r :: a -> a -> Type}.
+    StepTarget r ->
+    DiamondR r ->
+    StripR r
+diamondToStripR target diam x xy xz = case xz of
+    StarRefl -> MkStripJoin StarRefl xy
+    StarStep xz1 rest ->
+        case diam x xy xz1 of
+            MkJoin1 yw z1w ->
+                case target x xz1 of
+                    Reveal z1 Refl ->
+                        case diamondToStripR target diam z1 z1w rest of
+                            MkStripJoin wu zw -> MkStripJoin (StarStep yw wu) zw
+
+-- | Retained-endpoint confluence from 'StripR' and a target-recovery callback.
+stripToConfluentR ::
+    forall {a} {r :: a -> a -> Type}.
+    StepTarget r ->
+    StripR r ->
+    ConfluentR r
+stripToConfluentR target strip x xy xz = case xy of
+    StarRefl -> MkJoin xz StarRefl
+    StarStep xy1 restY ->
+        case strip x xy1 xz of
+            MkStripJoin y1w zw ->
+                case target x xy1 of
+                    Reveal y1 Refl ->
+                        case stripToConfluentR target strip y1 restY y1w of
+                            MkJoin yu wu -> MkJoin yu (StarStep zw wu)
+
+-- | Retained-endpoint diamond implies retained-endpoint confluence.
+diamondToConfluentR ::
+    forall {a} {r :: a -> a -> Type}.
+    StepTarget r ->
+    DiamondR r ->
+    ConfluentR r
+diamondToConfluentR target diam = stripToConfluentR target (diamondToStripR target diam)
+
+-- | Retained-endpoint Takahashi triangle implies retained-endpoint confluence.
+triangleToConfluentR ::
+    forall {a} {r :: a -> a -> Type} (dev :: a %U -> a).
+    StepTarget r ->
+    TriangleR r dev ->
+    ConfluentR r
+triangleToConfluentR target tri = diamondToConfluentR target (triangleToDiamondR @dev tri)
+
+-- | Retained-endpoint confluence implies transitivity of joinability through retained midpoint @y@.
+joinTransR ::
+    forall {a} {r :: a -> a -> Type} {x :: a} {z :: a}.
+    ConfluentR r ->
+    foreach (y :: a) ->
+    Join r x y ->
+    Join r y z ->
+    Join r x z
+joinTransR conf y (MkJoin xu yu) (MkJoin yv zv) =
+    case conf y yu yv of
+        MkJoin uw vw -> MkJoin (starTrans xu uw) (starTrans zv vw)
+
+-- | Retained-endpoint Church-Rosser theorem from 'ConfluentR' and step endpoint recovery.
+confluentToChurchRosserR ::
+    forall {a} {r :: a -> a -> Type} {y :: a}.
+    StepTarget r ->
+    StepSource r ->
+    ConfluentR r ->
+    foreach (x :: a) ->
+    Conv r x y ->
+    Join r x y
+confluentToChurchRosserR target source conf x conv = case conv of
+    ConvRefl -> joinRefl
+    ConvFwd xy rest ->
+        case target x xy of
+            Reveal x1 Refl ->
+                joinStepL xy (confluentToChurchRosserR target source conf x1 rest)
+    ConvBwd yx rest ->
+        case source x yx of
+            Reveal x1 Refl ->
+                joinTransR conf x1 (MkJoin StarRefl (starSingle yx)) (confluentToChurchRosserR target source conf x1 rest)
+
+-- | Retained-endpoint normal-form uniqueness for convertible normal forms.
+confluentUniqueNFR ::
+    forall {a} {r :: a -> a -> Type} {y :: a}.
+    StepTarget r ->
+    StepSource r ->
+    ConfluentR r ->
+    foreach (x :: a) ->
+    Conv r x y ->
+    NormalForm r x ->
+    NormalForm r y ->
+    x :~: y
+confluentUniqueNFR target source conf x conv nfX nfY =
+    case confluentToChurchRosserR target source conf x conv of
+        MkJoin StarRefl StarRefl -> Refl
+        MkJoin (StarStep step _) _ -> absurd (nfX step)
+        MkJoin StarRefl (StarStep step _) -> absurd (nfY step)
+
+-- | Retained-endpoint sandwich lemma lifting 'ConfluentR' from @p@ to @r@.
+sandwichedConfluentR ::
+    forall {a} {r :: a -> a -> Type} {p :: a -> a -> Type}.
+    (forall {u :: a} {v :: a}. r u v -> p u v) ->
+    (forall {u :: a} {v :: a}. p u v -> Star r u v) ->
+    ConfluentR p ->
+    ConfluentR r
+sandwichedConfluentR toP fromP confP x xy xz =
+    case confP x (starMap toP xy) (starMap toP xz) of
         MkJoin yw zw -> MkJoin (starIdem (starMap fromP yw)) (starIdem (starMap fromP zw))
 
 -- | Zero-or-one step of a binary relation @r@ for weak simulation proofs.

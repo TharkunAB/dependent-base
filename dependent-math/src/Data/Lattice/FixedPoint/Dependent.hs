@@ -18,6 +18,13 @@ module Data.Lattice.FixedPoint.Dependent (
     lfpLoop,
     leastPrefixedPoint,
 
+    -- * Invariant-guarded fixed-point systems
+    IsInvLeastPrefixedPoint (..),
+    InvLeastPrefixedPoint,
+    InvFiniteHeightSystem (..),
+    invLfpLoop,
+    invLeastPrefixedPoint,
+
     -- * Dual greatest postfixed point
     IsGreatestPostfixedPoint (..),
     GreatestPostfixedPoint,
@@ -166,6 +173,149 @@ leastPrefixedPoint sys@(MkFiniteHeightSystem _ _ _ evalSlack _ _ _ _) bot botLea
     case evalSlack bot of
         Reveal fuel Refl ->
             lfpLoop sys fuel bot (leRefl fuel) (\_ -> botLeast)
+
+-- | Proof that @fp@ satisfies invariant @inv@, is a fixed point of @step@, and lies below every @sound@ target.
+data
+    IsInvLeastPrefixedPoint
+        (a :: Type)
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (fp :: a)
+    where
+    MkIsInvLeastPrefixedPoint ::
+        forall a (inv :: a %U -> Type) (sound :: a %U -> Type) (le :: a -> a -> Type) (step :: a %U -> a) (fp :: a).
+        inv fp ->
+        step fp :~: fp ->
+        (foreach (q :: a) -> sound q -> le fp q) ->
+        IsInvLeastPrefixedPoint a inv sound le step fp
+
+-- | A runtime element paired with its invariant-guarded least-fixed-point proof.
+type InvLeastPrefixedPoint
+    (a :: Type)
+    (inv :: a %U -> Type)
+    (sound :: a %U -> Type)
+    (le :: a -> a -> Type)
+    (step :: a %U -> a) =
+    some (fp :: a) | IsInvLeastPrefixedPoint a inv sound le step fp
+
+{- | Specification of an invariant-preserving finite-height iteration system
+whose inflationarity, dominance against @sound@ targets, equality decision,
+and slack decrease only need to hold on states satisfying @inv@.
+-}
+data
+    InvFiniteHeightSystem
+        (a :: Type)
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (slack :: a %U -> Nat)
+    where
+    MkInvFiniteHeightSystem ::
+        forall
+            a
+            (inv :: a %U -> Type)
+            (sound :: a %U -> Type)
+            (le :: a -> a -> Type)
+            (step :: a %U -> a)
+            (slack :: a %U -> Nat).
+        -- | Indexed runtime evaluator for @step@.
+        (foreach (x :: a) -> Inspect (step x)) ->
+        -- | Indexed runtime evaluator for @slack@.
+        (foreach (x :: a) -> Inspect (slack x)) ->
+        -- | Preservation of invariant @inv@ across @step@.
+        (foreach (x :: a) -> inv x -> inv (step x)) ->
+        -- | Inflationarity on invariant-satisfying states.
+        (foreach (x :: a) -> inv x -> le x (step x)) ->
+        -- | Dominance preservation against @sound@ targets.
+        ( foreach (x :: a) ->
+          foreach (q :: a) ->
+          inv x ->
+          sound q ->
+          le x q ->
+          le (step x) q
+        ) ->
+        -- | Decidable equality on comparable invariant-satisfying pairs.
+        ( foreach (x :: a) ->
+          foreach (y :: a) ->
+          inv x ->
+          inv y ->
+          le x y ->
+          Dec (x :~: y)
+        ) ->
+        -- | Strict decrease of @slack@ along strict upward steps between invariant states.
+        ( foreach (x :: a) ->
+          foreach (y :: a) ->
+          inv x ->
+          inv y ->
+          le x y ->
+          Not (x :~: y) ->
+          LTNat (slack y) (slack x)
+        ) ->
+        InvFiniteHeightSystem a inv sound le step slack
+
+-- | Bounded Kleene iteration preserving invariant @inv@ and dominance below all @sound@ targets.
+invLfpLoop ::
+    forall
+        a
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (slack :: a %U -> Nat).
+    InvFiniteHeightSystem a inv sound le step slack ->
+    foreach (fuel :: Nat) ->
+    foreach (x :: a) ->
+    inv x ->
+    LE (slack x) fuel ->
+    (foreach (q :: a) -> sound q -> le x q) ->
+    InvLeastPrefixedPoint a inv sound le step
+invLfpLoop sys@(MkInvFiniteHeightSystem evalStep _ invPres infl dom decEqLe slackStrict) fuel x invX bound belowAll =
+    case evalStep x of
+        Reveal sx Refl ->
+            let invSx :: inv sx
+                invSx = invPres x invX
+                stepLe :: le x sx
+                stepLe = infl x invX
+             in case decEqLe x sx invX invSx stepLe of
+                    Yes eq -> case eq of
+                        Refl -> Pair x (MkIsInvLeastPrefixedPoint invX Refl belowAll)
+                    No neq ->
+                        let ltFuel :: LTNat (slack sx) fuel
+                            ltFuel = ltLeTrans (slackStrict x sx invX invSx stepLe neq) bound
+                         in case fuel of
+                                Zero -> absurd (notLtZero ltFuel)
+                                Succ fuel' ->
+                                    invLfpLoop
+                                        sys
+                                        fuel'
+                                        sx
+                                        invSx
+                                        (ltSuccToLe ltFuel)
+                                        (\q sq -> dom x q invX sq (belowAll q sq))
+
+{- | Compute an invariant-guarded least fixed point starting from @bot@,
+preserving @inv@ and lying below every @sound@ target.
+-}
+invLeastPrefixedPoint ::
+    forall
+        a
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (slack :: a %U -> Nat).
+    InvFiniteHeightSystem a inv sound le step slack ->
+    foreach (bot :: a) ->
+    inv bot ->
+    (foreach (q :: a) -> sound q -> le bot q) ->
+    InvLeastPrefixedPoint a inv sound le step
+invLeastPrefixedPoint sys@(MkInvFiniteHeightSystem _ evalSlack _ _ _ _ _) bot invBot botBelow =
+    case evalSlack bot of
+        Reveal fuel Refl ->
+            invLfpLoop sys fuel bot invBot (leRefl fuel) botBelow
 
 -- | Proof that @fp@ is a greatest postfixed point of @step@ under preorder @le@.
 data
