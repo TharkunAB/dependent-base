@@ -132,10 +132,16 @@ lookupAVL = \ @k @lo @hi @h @v cmp q t ->
 
 ### Remaining tree/sequence extraction work
 
-1. **Spine strictness (`!` / `StrictData`) on retained constructors**:
-   currently rejected by `GHC-83605`. Supporting strict fields on retained
-   constructors will make `BST.Node` and `AVL.ANode` spine-strict with zero
-   thunk overhead on subtrees.
+1. **Spine strictness (`!`) on container constructors**:
+   strict bangs (`!`) are now adopted on `Data.Sequence.Dependent` (`SNat.SSucc`,
+   `Node2`/`Node3`, `Digit`, and `FingerTree.Single`/`Deep`), where GHC preserves
+   the strict marks in `.hi` interfaces and generates strict `$W` wrappers.
+   Strict bangs are also written on the retained constructors of `BST.Node`,
+   `AVL.ANode`, `RB.RNode`/`BNode`, `Heap.HNode`, `BoundedQueue`, and
+   `DTBQueue`; the current compiler accepts those bangs during type-checking
+   but does not yet emit strict `$W` wrappers for constructors with retained
+   `foreach` binders, so subtree evaluation on those nodes will become strict
+   automatically once retained-constructor strict wrappers land.
 2. **Peano `SNat` measures in `Data.Sequence.Dependent`**:
    `Data.Sequence.Dependent` caches subtree sizes as unary Peano `SNat` values
    so `sPlusAssoc` and `splitFin` work without axioms. Pairing machine
@@ -251,6 +257,53 @@ $wswapIntInPlaceAndFreeze = \ @n i j ww ->
   single `cloneArray#` primop and `sliceIntArray` multiplies by literal `8#`
   and compiles to `newByteArray#` + `copyByteArray#` + `unsafeFreezeByteArray#`
   with zero runtime bounds checks.
+
+### Dimension-indexed unboxed matrices (`Data.Matrix.Dependent`)
+
+`Data.Matrix.Dependent` stores an immutable `IntMatrix rows cols` as a flat
+row-major `ByteArray#` alongside unboxed row and column counts (`Int#`), and
+pairs it with a linearly owned mutable `MIntMatrix rows cols` supporting
+in-place element updates and zero-copy `freezeIntMatrix`.
+
+Measured `-O2 -ddump-simpl` Core for `mulIntMatrix :: IntMatrix m k -> IntMatrix k n -> IntMatrix m n`:
+
+```text
+$wmulIntMatrix = \ @m @k @n ww ww1 ww2 ww3 ww4 ->
+  runRW# (\ s0 ->
+    case newByteArray# (*# (*# ww ww3) 8#) s0 of { (# ipv, ipv1 #) ->
+    letrec {
+      dot = \ aRow# j# t# acc# ->
+        case <# t# ww1 of {
+          __DEFAULT -> acc#;
+          1# -> dot aRow# j# (+# t# 1#)
+                  (+# acc# (*# (indexIntArray# ww2 (+# aRow# t#))
+                               (indexIntArray# ww4 (+# (*# t# ww3) j#))))
+        }; } in
+    letrec {
+      goCol = \ dst# aRow# cRow# j# s ->
+        case <# j# ww3 of {
+          __DEFAULT -> s;
+          1# -> case writeIntArray# dst# (+# cRow# j#) (dot aRow# j# 0# 0#) s of s'
+                { __DEFAULT -> goCol dst# aRow# cRow# (+# j# 1#) s' }
+        }; } in
+    join {
+      $j s2 = case unsafeFreezeByteArray# ipv1 s2 of { (# _, ba# #) ->
+              (# ww, ww3, ba# #) } } in
+    joinrec {
+      goRow dst# i# s = case <# i# ww of {
+        __DEFAULT -> jump $j s;
+        1# -> case goCol dst# (*# i# ww1) (*# i# ww3) 0# s of s'
+              { __DEFAULT -> jump goRow dst# (+# i# 1#) s' }
+      }; } in
+    jump goRow ipv1 0# ipv
+    })
+```
+
+- All three Peano dimension indices (`@m`, `@k`, `@n`) erase completely.
+- `mulIntMatrix` allocates a single flat `ByteArray#` of size `m * n * 8#`
+  bytes, executes an unboxed `Int#` triple loop (`goRow`/`goCol`/`dot`) with
+  zero runtime bounds checks and zero `Int` boxing, and returns the result via
+  zero-copy `unsafeFreezeByteArray#`.
 
 ## 4. Effect stacks (`dependent-transformers`, `dependent-mtl`) and STM invariants (`dependent-stm`)
 
