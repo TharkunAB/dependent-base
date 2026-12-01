@@ -6,13 +6,14 @@
 
 module Main (main) where
 
-import Data.Bool.Dependent (Bool (..))
+import Data.Bool.Dependent (Bool (..), not (..))
 import Data.Decision (Dec (..), DecEq (..))
 import Data.Function.Dependent ((.))
 import Data.List.Dependent (size)
 import Data.List.Sorted.Dependent (
     Perm,
     Sorted,
+    SortedList,
     decSorted,
     insertSort (..),
     insertSortPerm,
@@ -23,6 +24,7 @@ import Data.List.Sorted.Dependent (
  )
 import Data.Map.Dependent qualified as M
 import Data.Nat.Dependent (Nat (..), compareNat (..), plus (..))
+import Data.NatMap.Dependent qualified as NM
 import Data.Relation.Dependent (natIsTotalOrder)
 import Data.Set.Dependent qualified as S
 import Data.Sigma.Dependent (Sigma (Pair))
@@ -140,7 +142,8 @@ main = do
     case decSorted compareNat (3 : 1 : []) of
         No _ -> pure ()
         Yes _ -> error "expected unsorted"
-    let sl0 = Pair (insertSort compareNat ((1 :: Nat) : (3 :: Nat) : [])) (insertSortSorted compareNat natIsTotalOrder ((1 :: Nat) : (3 :: Nat) : []))
+    let sl0 :: SortedList compareNat
+        sl0 = Pair (insertSort compareNat ((1 :: Nat) : (3 :: Nat) : [])) (insertSortSorted compareNat natIsTotalOrder ((1 :: Nat) : (3 :: Nat) : []))
     case insertSortedList compareNat natIsTotalOrder 2 sl0 of
         Pair xs _ -> assertBool "insertSortedList" (xs == (1 : 2 : 3 : []))
 
@@ -209,5 +212,28 @@ main = do
     assertBool "avlZig lookup 5" (AVL.lookupAVLMap compareNat 5 avlZig == Just True)
     assertBool "avlZig lookup 9 absent" (AVL.lookupAVLMap compareNat 9 avlZig == Nothing)
     assertBool "avlZig toAscList" (AVL.toAscListAVLMap avlZig == ((2, True) : (4, True) : (5, True) : (6, False) : (8, False) : (10, True) : []))
+
+    -- Exercise binary radix trie NatMap + specification laws
+    let nm0 = NM.fromListNat ((0, True) : (5, False) : (12, True) : (5, True) : [])
+    assertBool "natMap size" (NM.sizeNatMap nm0 == 3)
+    assertBool "natMap lookup 0" (NM.lookupNat 0 nm0 == Just True)
+    assertBool "natMap lookup 5 updated" (NM.lookupNat 5 nm0 == Just True)
+    assertBool "natMap lookup 12" (NM.lookupNat 12 nm0 == Just True)
+    assertBool "natMap lookup 7 absent" (NM.lookupNat 7 nm0 == Nothing)
+    let nm1 = NM.deleteNat 5 nm0
+    assertBool "natMap delete 5 size" (NM.sizeNatMap nm1 == 2)
+    assertBool "natMap delete 5 absent" (NM.lookupNat 5 nm1 == Nothing)
+    assertBool "natMap delete preserves 12" (NM.lookupNat 12 nm1 == Just True)
+    let emptyM :: NM.NatMap Bool
+        emptyM = NM.MkNatMap Nothing NM.PEmpty
+    case ( NM.binNatRoundTrip 11
+         , NM.lookupBinEmpty @Bool NM.BZero
+         , NM.lookupBinInsertSame (NM.BPos (NM.PX1 NM.POne)) True emptyM
+         , NM.lookupBinInsertOther NM.BZero (NM.BPos NM.POne) (\case {}) True emptyM
+         , NM.lookupBinDeleteSame (NM.BPos NM.POne) (NM.insertBin (NM.BPos NM.POne) True emptyM)
+         , NM.lookupBinDeleteOther (NM.BPos (NM.PX0 NM.POne)) (NM.BPos NM.POne) (\case {}) (NM.insertBin (NM.BPos (NM.PX0 NM.POne)) False emptyM)
+         , NM.lookupBinMap not (NM.BPos NM.POne) (NM.insertBin (NM.BPos NM.POne) True emptyM)
+         ) of
+        (Refl, Refl, Refl, Refl, Refl, Refl, Refl) -> pure ()
 
     putStrLn "dependent-containers-laws: ok"

@@ -22,6 +22,7 @@ library
   exposed-modules:
     Data.List.Sorted.Dependent
     Data.Map.Dependent
+    Data.NatMap.Dependent
     Data.Set.Dependent
     Data.Tree.AVL.Dependent
     Data.Tree.BST.Dependent
@@ -29,6 +30,7 @@ library
 
   other-modules:
     Data.List.Sorted.Dependent.Internal
+    Data.NatMap.Dependent.Internal
     Data.Tree.BST.Dependent.Internal
     Data.Tree.Dependent.Internal
 
