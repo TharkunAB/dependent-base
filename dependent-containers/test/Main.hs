@@ -606,8 +606,8 @@ main = do
     assertBool "queue headQ == 10" (Q.headQ q5 == 10)
     assertBool "queue toListQ FIFO" (Q.toListQ q5 == (10 : 20 : 30 : 40 : 50 : []))
     case Q.unconsQ q5 of
-        (h1, q4') -> do
-            assertBool "queue unconsQ 1" (h1 == 10 && Q.headQ q4' == 20 && Q.toListQ q4' == (20 : 30 : 40 : 50 : []))
+        (qh1, q4') -> do
+            assertBool "queue unconsQ 1" (qh1 == 10 && Q.headQ q4' == 20 && Q.toListQ q4' == (20 : 30 : 40 : 50 : []))
             let q5' = Q.snocQ q4' 60
             assertBool "queue interleaved snoc/uncons" (Q.toListQ q5' == (20 : 30 : 40 : 50 : 60 : []))
             assertBool "queue tailQ" (Q.toListQ (Q.tailQ q5') == (30 : 40 : 50 : 60 : []))

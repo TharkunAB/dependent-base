@@ -139,34 +139,26 @@ snocQ (MkQueue f r _ front rear) x =
 
 -- | Read the oldest front element of a non-empty queue in O(1) worst-case time.
 headQ :: forall {n :: Nat} a. Queue (Succ n) a -> a
-headQ (MkQueue _ _ leRF front _) = case front of
-    VCons x _ -> x
-    VNil -> case leRF of
-        LEZero -> case (Refl :: Zero :~: Succ n) of {}
+headQ (MkQueue _ _ _ (VCons x _) _) = x
 
 -- | Remove and return the oldest front element in O(1) amortized time.
 unconsQ :: forall {n :: Nat} a. Queue (Succ n) a -> (a, Queue n a)
-unconsQ (MkQueue f r leRF front rear) = case front of
-    VNil -> case leRF of
-        LEZero -> case (Refl :: Zero :~: Succ n) of {}
-    VCons x front' ->
-        case f of
-            Succ f' ->
-                case plusSucc r f' of
-                    Refl ->
-                        case decLE r f' of
-                            Yes le' -> (x, MkQueue f' r le' front' rear)
-                            No _ ->
-                                case plusComm r f' of
-                                    Refl ->
-                                        ( x
-                                        , MkQueue
-                                            (plus f' r)
-                                            Zero
-                                            LEZero
-                                            (appendVec front' (reverseVec rear))
-                                            VNil
-                                        )
+unconsQ (MkQueue (Succ f') r _ (VCons x front') rear) =
+    case plusSucc r f' of
+        Refl ->
+            case decLE r f' of
+                Yes le' -> (x, MkQueue f' r le' front' rear)
+                No _ ->
+                    case plusComm r f' of
+                        Refl ->
+                            ( x
+                            , MkQueue
+                                (plus f' r)
+                                Zero
+                                LEZero
+                                (appendVec front' (reverseVec rear))
+                                VNil
+                            )
 
 -- | Drop the oldest front element of a non-empty queue in O(1) amortized time.
 tailQ :: forall {n :: Nat} a. Queue (Succ n) a -> Queue n a
