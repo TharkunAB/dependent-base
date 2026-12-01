@@ -59,6 +59,7 @@ import Data.Tree.Dependent (
     sizeTree (..),
  )
 import Data.Tree.RedBlack.Dependent qualified as RB
+import Data.Trie.Dependent qualified as Trie
 import Data.Type.Equality.Dependent ((:~:) (Refl))
 import Data.Vec.Dependent (lookupVec)
 import Prelude (IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
@@ -522,5 +523,40 @@ main = do
     case Graph.dijkstraGraph (5 :: Nat) wg5 v4 v0 of
         Nothing -> pure ()
         Just _ -> error "expected no Dijkstra path v4 -> v0"
+
+    -- Exercise comparator-driven prefix Trie + verified lookup/insert/delete/map laws
+    let tr0 :: Trie.Trie Nat Bool
+        tr0 =
+            Trie.fromListTrie
+                compareNat
+                ( ((1 : 2 : []), True)
+                    : ((1 : 3 : []), False)
+                    : ((1 : []), True)
+                    : ((2 : 0 : []), False)
+                    : []
+                )
+    assertBool "trie size" (Trie.sizeTrie tr0 == 4)
+    assertBool "trie lookup [1,2]" (Trie.lookupTrie compareNat (1 : 2 : []) tr0 == Just True)
+    assertBool "trie lookup [1,3]" (Trie.lookupTrie compareNat (1 : 3 : []) tr0 == Just False)
+    assertBool "trie lookup absent" (Trie.lookupTrie compareNat (1 : 4 : []) tr0 == Nothing)
+    assertBool
+        "trie keysWithPrefix [1]"
+        ( Trie.keysWithPrefixTrie compareNat (1 : []) tr0
+            == ( ((1 : []), True)
+                    : ((1 : 2 : []), True)
+                    : ((1 : 3 : []), False)
+                    : []
+               )
+        )
+    let trDel = Trie.pruneTrie (Trie.deleteTrie compareNat (2 : 0 : []) tr0)
+    assertBool "trie delete + prune size" (Trie.sizeTrie trDel == 3)
+    assertBool "trie delete absent" (Trie.lookupTrie compareNat (2 : 0 : []) trDel == Nothing)
+    assertBool "trie prune empty -> null" (Trie.nullTrie (Trie.pruneTrie (Trie.deleteTrie compareNat (1 : []) (Trie.insertTrie compareNat (1 : []) True Trie.emptyTrie))))
+    case ( Trie.lookupTrieEmpty compareNat ((1 :: Nat) : 2 : [])
+         , Trie.lookupTrieInsertSame compareNat natIsTotalOrder ((1 :: Nat) : 2 : []) True tr0
+         , Trie.lookupTrieDeleteSame compareNat natIsTotalOrder ((1 :: Nat) : 2 : []) tr0
+         , Trie.lookupTrieMap compareNat not ((1 :: Nat) : 2 : []) tr0
+         ) of
+        (Refl, Refl, Refl, Refl) -> pure ()
 
     putStrLn "dependent-containers-laws: ok"

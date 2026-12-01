@@ -34,6 +34,7 @@ library
     Data.Tree.BST.Dependent
     Data.Tree.Dependent
     Data.Tree.RedBlack.Dependent
+    Data.Trie.Dependent
 
   other-modules:
     Data.Heap.Dependent.Internal
@@ -42,6 +43,7 @@ library
     Data.NatSet.Dependent.Internal
     Data.Tree.BST.Dependent.Internal
     Data.Tree.Dependent.Internal
+    Data.Trie.Dependent.Internal
 
   hs-source-dirs: src
   default-language: GHC2024
