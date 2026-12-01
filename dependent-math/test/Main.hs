@@ -18,6 +18,7 @@ import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.Nat.Order.Dependent qualified as NatOrd
 import Data.Relation.Dependent qualified as Rel
+import Data.Relation.Rewriting.Dependent qualified as Rw
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Type.Equality.Dependent (Inspect (..), (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
@@ -405,8 +406,64 @@ data BoolLeBot (x :: Bool) (y :: Bool) where
     BBF :: BoolLeBot False False
     BBT :: BoolLeBot x True
 
+data DecStep (m :: Nat) (n :: Nat) where
+    DecByOne :: forall {n :: Nat}. DecStep (Succ n) n
+
+data ParDec (m :: Nat) (n :: Nat) where
+    ParStay :: forall {n :: Nat}. ParDec n n
+    ParToZero :: forall {n :: Nat}. ParDec n Zero
+
+parTriangle :: Rw.Triangle ParDec (\_ -> Zero)
+parTriangle ParStay = ParToZero
+parTriangle ParToZero = ParStay
+
+decDet :: Rw.Deterministic DecStep
+decDet DecByOne DecByOne = Refl
+
+zeroNF :: Rw.NormalForm DecStep Zero
+zeroNF = \case {}
+
+data ParRefl (m :: Nat) (n :: Nat) where
+    PRRefl :: forall {n :: Nat}. ParRefl n n
+    PRStep :: forall {n :: Nat}. ParRefl (Succ n) n
+
+parReflDiamond :: Rw.Diamond ParRefl
+parReflDiamond PRRefl xz = Rw.MkJoin1 xz PRRefl
+parReflDiamond xy PRRefl = Rw.MkJoin1 PRRefl xy
+parReflDiamond PRStep PRStep = Rw.MkJoin1 PRRefl PRRefl
+
+checkRewriting :: Bool
+checkRewriting =
+    let twoToZero :: Rw.Star DecStep (Succ (Succ Zero)) Zero
+        twoToZero = Rw.StarStep DecByOne (Rw.starSingle DecByOne)
+        detOk = case Rw.detStarToNF decDet twoToZero twoToZero zeroNF zeroNF of
+            Refl -> True
+        confPar :: Rw.Confluent ParDec
+        confPar = Rw.triangleToConfluent @(\_ -> Zero) parTriangle
+        confDec :: Rw.Confluent DecStep
+        confDec =
+            Rw.sandwichedConfluent
+                (\DecByOne -> PRStep)
+                (\case PRRefl -> Rw.StarRefl; PRStep -> Rw.starSingle DecByOne)
+                (Rw.diamondToConfluent parReflDiamond)
+        convZero :: Rw.Conv DecStep Zero Zero
+        convZero = Rw.convTrans (Rw.convSym (Rw.starToConv twoToZero)) (Rw.starToConv twoToZero)
+        nfUniqueOk =
+            case Rw.confluentUniqueNF confDec convZero zeroNF zeroNF of
+                Refl -> True
+        parConv :: Rw.Conv ParDec (Succ (Succ Zero)) (Succ Zero)
+        parConv = Rw.ConvFwd ParToZero (Rw.ConvBwd ParToZero Rw.ConvRefl)
+        crOk = case Rw.confluentToChurchRosser confPar parConv of
+            Rw.MkJoin _ _ -> True
+        jtOk = case Rw.joinTrans confPar (Rw.MkJoin (Rw.starSingle ParToZero) Rw.StarRefl) (Rw.MkJoin Rw.StarRefl (Rw.starSingle ParToZero)) of
+            Rw.MkJoin _ _ -> True
+        simOk = case Rw.simWeakToStar @(\_ -> Zero) (\DecByOne -> Rw.OptZero :: Rw.OptStep DecStep Zero Zero) twoToZero of
+            Rw.StarRefl -> True
+            Rw.StarStep _ _ -> False
+     in detOk && crOk && jtOk && simOk && nfUniqueOk && case confDec twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True
+
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting
         then pure ()
         else fail "dependent-math test suite failed"

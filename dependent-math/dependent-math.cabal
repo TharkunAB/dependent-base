@@ -25,6 +25,7 @@ library
     Data.Lattice.FixedPoint.Dependent
     Data.Nat.Order.Dependent
     Data.Relation.Dependent
+    Data.Relation.Rewriting.Dependent
 
   other-modules:
     Data.Algebra.Dependent.Internal
