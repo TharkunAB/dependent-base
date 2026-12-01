@@ -24,6 +24,7 @@ library
     Data.Array.Int.Dependent
     Data.Array.Mutable.Linear.Dependent
     Data.BitSet.Dependent
+    Data.ByteSlice.Dependent
     Data.DisjointSet.Dependent
     Data.Linear.Dependent
     Data.Matrix.Dependent
@@ -33,6 +34,7 @@ library
     Data.Array.Dependent.Internal
     Data.Array.Int.Dependent.Internal
     Data.BitSet.Dependent.Internal
+    Data.ByteSlice.Dependent.Internal
     Data.DisjointSet.Dependent.Internal
     Data.Matrix.Dependent.Internal
     Data.RingBuffer.Dependent.Internal

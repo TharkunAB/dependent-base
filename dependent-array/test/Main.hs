@@ -35,13 +35,16 @@ import Data.Array.Dependent (
 import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.BitSet.Dependent qualified as BS
+import Data.ByteSlice.Dependent qualified as Bytes
 import Data.DisjointSet.Dependent qualified as DS
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
 import Data.Matrix.Dependent qualified as M
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.RingBuffer.Dependent qualified as RB
+import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Vec.Dependent (Vec (..))
+import Data.Word (Word8)
 import Prelude
 
 assertBool :: String -> Bool -> IO ()
@@ -456,5 +459,40 @@ main = do
                     [r0, r1, r2, r3, r4, r5] -> r0 == r1 && r1 == r2 && r3 == r4 && r0 /= r3 && r0 /= r5 && r3 /= r5
                     _ -> False
                 )
+
+    -- Length-indexed zero-copy ByteSlice + linear MByteBuffer
+    let bsHello :: Bytes.ByteSlice (5 :: Nat)
+        bsHello = case Bytes.fromWord8ListExact (5 :: Nat) [104, 101, 108, 108, 111] of
+            Just b -> b
+            Nothing -> error "expected 5-byte slice"
+        bsWorld :: Bytes.ByteSlice (5 :: Nat)
+        bsWorld = case Bytes.fromWord8ListExact (5 :: Nat) [119, 111, 114, 108, 100] of
+            Just b -> b
+            Nothing -> error "expected 5-byte slice"
+        bsCat = Bytes.appendBytes bsHello bsWorld
+    assertBool "ByteSlice length" (Bytes.lengthBytes bsCat == 10)
+    assertBool "ByteSlice toAsciiString" (Bytes.toAsciiString bsCat == "helloworld")
+    let bsMid = Bytes.sliceBytes (3 :: Nat) (4 :: Nat) (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc (LESucc LEZero))))))) bsCat
+    assertBool "ByteSlice zero-copy slice" (Bytes.toAsciiString bsMid == "lowo")
+    assertBool "ByteSlice copySliceBytes eq" (Bytes.copySliceBytes bsMid == bsMid && Bytes.hashBytes (Bytes.copySliceBytes bsMid) == Bytes.hashBytes bsMid)
+    case Bytes.splitAtBytes (5 :: Nat) bsCat of
+        (bL, bR) -> do
+            assertBool "ByteSlice splitAt left == hello" (bL == bsHello)
+            assertBool "ByteSlice splitAt right == world" (bR == bsWorld)
+            assertBool "ByteSlice Ord hello < world" (bL < bR)
+    assertBool "ByteSlice findWord8 'w'" (fmap ixToInt (Bytes.findWord8Bytes (119 :: Word8) bsCat) == Just 5)
+    assertBool "ByteSlice indexWord8" (Bytes.indexWord8 (FS FZ) bsHello == 101)
+    assertBool "ByteSlice foldl sum" (Bytes.foldlBytes (\acc w -> acc + fromIntegral w) (0 :: Int) bsHello == 532)
+    case Bytes.fromAsciiString "abc" of
+        Pair _ bsAbc -> assertBool "ByteSlice fromAsciiString" (Bytes.toAsciiString bsAbc == "abc")
+    let bsUpd =
+            Bytes.thawByteSlice
+                bsHello
+                ( \mb0 ->
+                    case Bytes.mkByteIx 0 bsHello of
+                        Just b0 -> Bytes.freezeMByteBuffer (Bytes.writeMWord8Ix b0 72 mb0)
+                        Nothing -> Bytes.freezeMByteBuffer mb0
+                )
+    assertBool "ByteSlice linear thaw/write/freeze" (Bytes.toAsciiString bsUpd == "Hello" && Bytes.toAsciiString bsHello == "hello")
 
     putStrLn "dependent-array-laws: ok"
