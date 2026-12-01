@@ -26,6 +26,7 @@ import Data.Nat.Dependent (Nat (..), compareNat (..), plus (..))
 import Data.Relation.Dependent (natIsTotalOrder)
 import Data.Set.Dependent qualified as S
 import Data.Sigma.Dependent (Sigma (Pair))
+import Data.Tree.AVL.Dependent qualified as AVL
 import Data.Tree.BST.Dependent (
     PlainBST (..),
     insertPlain (..),
@@ -178,5 +179,35 @@ main = do
     case anyFourDec sampleTree of
         Yes _ -> pure ()
         No _ -> error "expected any 4"
+
+    -- Exercise AVL balanced map (ascending, descending, and zigzag insertions triggering LL/LR/RL/RR)
+    let avlAsc =
+            AVL.fromListAVLMap
+                compareNat
+                natIsTotalOrder
+                ((1, True) : (2, False) : (3, True) : (4, False) : (5, True) : (6, False) : (7, True) : [])
+    assertBool "avlAsc size" (AVL.sizeAVLMap avlAsc == 7)
+    assertBool "avlAsc height <= 3" (AVL.heightAVLMap avlAsc == 3)
+    assertBool "avlAsc lookup 4" (AVL.lookupAVLMap compareNat 4 avlAsc == Just False)
+    assertBool "avlAsc toAscList" (AVL.toAscListAVLMap avlAsc == ((1, True) : (2, False) : (3, True) : (4, False) : (5, True) : (6, False) : (7, True) : []))
+    let avlDesc =
+            AVL.fromListAVLMap
+                compareNat
+                natIsTotalOrder
+                ((7, True) : (6, False) : (5, True) : (4, False) : (3, True) : (2, False) : (1, True) : [])
+    assertBool "avlDesc size" (AVL.sizeAVLMap avlDesc == 7)
+    assertBool "avlDesc height <= 3" (AVL.heightAVLMap avlDesc == 3)
+    assertBool "avlDesc toAscList" (AVL.toAscListAVLMap avlDesc == AVL.toAscListAVLMap avlAsc)
+    let avlZig =
+            AVL.fromListAVLMap
+                compareNat
+                natIsTotalOrder
+                ((10, False) : (2, True) : (8, False) : (4, True) : (6, False) : (5, True) : (10, True) : [])
+    assertBool "avlZig size" (AVL.sizeAVLMap avlZig == 6)
+    assertBool "avlZig height <= 4" (AVL.heightAVLMap avlZig == 3)
+    assertBool "avlZig lookup 10 updated" (AVL.lookupAVLMap compareNat 10 avlZig == Just True)
+    assertBool "avlZig lookup 5" (AVL.lookupAVLMap compareNat 5 avlZig == Just True)
+    assertBool "avlZig lookup 9 absent" (AVL.lookupAVLMap compareNat 9 avlZig == Nothing)
+    assertBool "avlZig toAscList" (AVL.toAscListAVLMap avlZig == ((2, True) : (4, True) : (5, True) : (6, False) : (8, False) : (10, True) : []))
 
     putStrLn "dependent-containers-laws: ok"
