@@ -54,9 +54,23 @@ import Control.Monad.Trans.State.Dependent (
     putPut,
     runStateT,
  )
+import Control.Monad.Trans.Writer.Dependent (
+    WriterT (..),
+    WriterTEq (..),
+    execWriterT,
+    listen,
+    listenPure,
+    listenTell,
+    pass,
+    passPureId,
+    runWriterT,
+    tell,
+    tellAppend,
+    tellMempty,
+ )
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Prelude (Bool (..), Either (..), IO, Maybe (..), String, error, pure, putStrLn, ($), (<>), (==))
+import Prelude (Bool (..), Either (..), IO, Maybe (..), String, error, id, pure, putStrLn, ($), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
 assertBool _ True = pure ()
@@ -91,13 +105,13 @@ main = do
         three = Succ two
 
     -- Base monads: Identity, Maybe, Either
-    case ( mLeftId @Identity @Nat @Nat @(PureFun Identity Nat) two
+    case ( mLeftId @Identity @Nat @Nat @two @(PureFun Identity Nat)
          , mRightId @Identity @Nat (MkIdentity two)
          , mAssoc @Identity @Nat @Nat @Nat @(PureFun Identity Nat) @(PureFun Identity Nat) (MkIdentity two)
-         , mLeftId @Maybe @Nat @Nat @(PureFun Maybe Nat) two
+         , mLeftId @Maybe @Nat @Nat @two @(PureFun Maybe Nat)
          , mRightId @Maybe @Nat (Just two)
          , mRightId @Maybe @Nat (Nothing :: Maybe Nat)
-         , mLeftId @(Either Bool) @Nat @Nat @(PureFun (Either Bool) Nat) two
+         , mLeftId @(Either Bool) @Nat @Nat @two @(PureFun (Either Bool) Nat)
          , mRightId @(Either Bool) @Nat (Left True :: Either Bool Nat)
          , mRightId @(Either Bool) @Nat (Right two :: Either Bool Nat)
          ) of
@@ -105,9 +119,9 @@ main = do
 
     -- IdentityT monad and transformer laws
     let idTComp = MkIdentityT (Just two)
-    case ( mLeftId @(IdentityT Maybe) @Nat @Nat @(PureFun (IdentityT Maybe) Nat) two
+    case ( mLeftId @(IdentityT Maybe) @Nat @Nat @two @(PureFun (IdentityT Maybe) Nat)
          , mRightId @(IdentityT Maybe) @Nat idTComp
-         , liftReturn @IdentityT @Maybe @Nat two
+         , liftReturn @IdentityT @Maybe @Nat @two
          , liftBind @IdentityT @Maybe @Nat @Nat @(PureFun Maybe Nat) (Just two)
          ) of
         (MkIdentityTEq Refl, MkIdentityTEq Refl, MkIdentityTEq Refl, MkIdentityTEq Refl) -> pure ()
@@ -116,9 +130,9 @@ main = do
     -- ReaderT monad, transformer, and Reader algebraic laws
     let rComp :: ReaderT Nat Identity Nat
         rComp = MkReaderT (\env -> MkIdentity (plus env one))
-    case ( mLeftId @(ReaderT Nat Identity) @Nat @Nat @(PureFun (ReaderT Nat Identity) Nat) two
+    case ( mLeftId @(ReaderT Nat Identity) @Nat @Nat @two @(PureFun (ReaderT Nat Identity) Nat)
          , mRightId @(ReaderT Nat Identity) @Nat rComp
-         , liftReturn @(ReaderT Nat) @Identity @Nat two
+         , liftReturn @(ReaderT Nat) @Identity @Nat @two
          , liftBind @(ReaderT Nat) @Identity @Nat @Nat @(PureFun Identity Nat) (MkIdentity two)
          , localId @Nat @Identity @Nat @rComp
          , localComp @Nat @Identity @Nat @Succ @Succ @rComp
@@ -141,9 +155,9 @@ main = do
     -- StateT monad, transformer, and Put-Get laws
     let sComp :: StateT Nat Identity Nat
         sComp = MkStateT (\st -> MkIdentity (st, Succ st))
-    case ( mLeftId @(StateT Nat Identity) @Nat @Nat @(PureFun (StateT Nat Identity) Nat) two
+    case ( mLeftId @(StateT Nat Identity) @Nat @Nat @two @(PureFun (StateT Nat Identity) Nat)
          , mRightId @(StateT Nat Identity) @Nat sComp
-         , liftReturn @(StateT Nat) @Identity @Nat two
+         , liftReturn @(StateT Nat) @Identity @Nat @two
          , liftBind @(StateT Nat) @Identity @Nat @Nat @(PureFun Identity Nat) (MkIdentity two)
          , putPut @Nat @Identity one two
          , putGet @Nat @Identity two
@@ -168,9 +182,9 @@ main = do
     -- ExceptT monad, transformer, and Exception algebraic laws
     let eComp :: ExceptT Bool Identity Nat
         eComp = MkExceptT (MkIdentity (Right two))
-    case ( mLeftId @(ExceptT Bool Identity) @Nat @Nat @(PureFun (ExceptT Bool Identity) Nat) two
+    case ( mLeftId @(ExceptT Bool Identity) @Nat @Nat @two @(PureFun (ExceptT Bool Identity) Nat)
          , mRightId @(ExceptT Bool Identity) @Nat eComp
-         , liftReturn @(ExceptT Bool) @Identity @Nat two
+         , liftReturn @(ExceptT Bool) @Identity @Nat @two
          , liftBind @(ExceptT Bool) @Identity @Nat @Nat @(PureFun Identity Nat) (MkIdentity two)
          , throwBind @Bool @Identity @Nat @Nat @(PureFun (ExceptT Bool Identity) Nat) True
          , catchPure @Bool @Identity @Nat @(\_ -> MkExceptT (MkIdentity (Right Zero))) two
@@ -204,5 +218,82 @@ main = do
                 (MkExceptTEq (MkReaderTEq r1), MkExceptTEq (MkReaderTEq r2), MkExceptTEq (MkReaderTEq r3)) ->
                     case (r1 two, r2 two, r3 two) of
                         (Refl, Refl, Refl) -> pure ()
+
+    -- WriterT monad, transformer, and Writer algebraic laws
+    let nilNat :: [Nat]
+        nilNat = []
+        l1 :: [Nat]
+        l1 = [one]
+        l2 :: [Nat]
+        l2 = [two]
+        l3 :: [Nat]
+        l3 = [three]
+        wComp :: WriterT [Nat] Identity Nat
+        wComp = mSeq (tell l1) (mPure two)
+    case ( mLeftId @(WriterT [Nat] Identity) @Nat @Nat @two @(PureFun (WriterT [Nat] Identity) Nat)
+         , mRightId @(WriterT [Nat] Identity) @Nat wComp
+         , mAssoc
+            @(WriterT [Nat] Identity)
+            @Nat
+            @Nat
+            @Nat
+            @(PureFun (WriterT [Nat] Identity) Nat)
+            @(PureFun (WriterT [Nat] Identity) Nat)
+            wComp
+         , liftReturn @(WriterT [Nat]) @Identity @Nat @two
+         , liftBind @(WriterT [Nat]) @Identity @Nat @Nat @(PureFun Identity Nat) (MkIdentity two)
+         , tellMempty @[Nat] @Identity
+         , tellAppend @[Nat] @Identity l1 l2
+         , listenPure @[Nat] @Identity @Nat @two
+         , listenTell @[Nat] @Identity l1
+         , passPureId @[Nat] @Identity @Nat @two
+         , tellAppend @Nat @Identity one two
+         ) of
+        ( MkWriterTEq w1
+            , MkWriterTEq w2
+            , MkWriterTEq w3
+            , MkWriterTEq w4
+            , MkWriterTEq w5
+            , MkWriterTEq w6
+            , MkWriterTEq w7
+            , MkWriterTEq w8
+            , MkWriterTEq w9
+            , MkWriterTEq w10
+            , MkWriterTEq w11
+            ) ->
+                case ( w1 nilNat
+                     , w2 nilNat
+                     , w3 nilNat
+                     , w4 nilNat
+                     , w5 nilNat
+                     , w6 nilNat
+                     , w7 l3
+                     , w8 l3
+                     , w9 l3
+                     , w10 l3
+                     , w11 three
+                     ) of
+                    (Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl) -> pure ()
+    assertBool
+        "WriterT tell+listen"
+        (runIdentity (runWriterT (listen (mSeq (tell l1) (mSeq (tell l2) (mPure three))))) == ((three, [one, two]), [one, two]))
+    assertBool
+        "WriterT execWriterT"
+        (runIdentity (execWriterT (mSeq (tell one) (tell two))) == three)
+    assertBool
+        "WriterT pass"
+        (runIdentity (runWriterT (pass (mSeq (tell l1) (mPure (two, id))))) == (two, [one]))
+
+    -- 5-layer stack with WriterT over Stack
+    let wStack :: WriterT [Nat] Stack Nat
+        wStack = mSeq (tell l1) (mBind (tLift sampleStack) (\r -> mSeq (tell [r]) (mPure r)))
+    assertBool
+        "5-layer stack execution"
+        (runStack (runWriterT wStack) one two == Right ((Succ three, [one, Succ three]), Succ three))
+    case tellAppend @[Nat] @Stack l1 l2 of
+        MkWriterTEq wf -> case wf l3 of
+            MkStateTEq sf -> case sf one of
+                MkExceptTEq (MkReaderTEq rf) -> case rf two of
+                    Refl -> pure ()
 
     putStrLn "dependent-transformers-laws: ok"

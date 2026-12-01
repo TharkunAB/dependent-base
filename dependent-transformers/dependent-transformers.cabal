@@ -3,10 +3,11 @@ name: dependent-transformers
 version: 0.1.0.0
 synopsis: Verified monad transformers with FunExt-free setoid laws for Dependent Haskell
 description:
-  Composable monad transformers ('IdentityT', 'ReaderT', 'StateT', 'ExceptT')
-  equipped with setoid-enriched monad laws, monad transformer laws
+  Composable monad transformers ('IdentityT', 'ReaderT', 'StateT', 'ExceptT',
+  'WriterT') equipped with setoid-enriched monad laws, monad transformer laws
   ('liftReturn', 'liftBind'), and effect-specific algebraic laws (Reader,
-  Put-Get State, and Exception laws) verified without function extensionality.
+  Put-Get State, Exception, and Writer laws) verified without function
+  extensionality.
 
 homepage: https://github.com/TharkunAB/dependent-base
 bug-reports: https://github.com/TharkunAB/dependent-base/issues
@@ -25,6 +26,7 @@ library
     Control.Monad.Trans.Identity.Dependent
     Control.Monad.Trans.Reader.Dependent
     Control.Monad.Trans.State.Dependent
+    Control.Monad.Trans.Writer.Dependent
 
   hs-source-dirs: src
   default-language: GHC2024

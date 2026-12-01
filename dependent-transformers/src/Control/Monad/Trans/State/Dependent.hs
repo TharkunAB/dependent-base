@@ -126,6 +126,9 @@ instance (LawfulMonad m) => LawfulMonad (StateT s m) where
             ( \st ->
                 mTrans @m @(a, s) @(UnStateT x st) @(UnStateT y st) @(UnStateT z st) (eq1 st) (eq2 st)
             )
+    mBindCongL @a @b @mx @my @k (MkStateTEq eq) =
+        MkStateTEq
+            (\st -> mBindCongL @m @(a, s) @(b, s) @(UnStateT mx st) @(UnStateT my st) @(StateStep @s @m @a @b k) (eq st))
     mBindCong @a @b @my @f @g mx = case mx of
         MkStateT fn -> \(MkStateTEq eq) fg ->
             MkStateTEq
@@ -144,8 +147,8 @@ instance (LawfulMonad m) => LawfulMonad (StateT s m) where
                                 MkStateTEq eqK -> eqK st'
                         )
                 )
-    mLeftId @a @b @k x =
-        MkStateTEq (\st -> mLeftId @m @(a, s) @(b, s) @(StateStep @s @m @a @b k) (x, st))
+    mLeftId @a @b @x @k =
+        MkStateTEq (\st -> mLeftId @m @(a, s) @(b, s) @'(x, st) @(StateStep @s @m @a @b k))
     mRightId @a mx = case mx of
         MkStateT fn ->
             MkStateTEq
@@ -201,8 +204,8 @@ instance (LawfulMonad m) => LawfulMonad (StateT s m) where
 
 instance LawfulMonadTrans (StateT s) where
     tLift mx = MkStateT (\st -> mBind mx (\x -> mPure (x, st)))
-    liftReturn @m @a x =
-        MkStateTEq (\st -> mLeftId @m @a @(a, s) @(StateLiftCont @s @m @a st) x)
+    liftReturn @m @a @x =
+        MkStateTEq (\st -> mLeftId @m @a @(a, s) @x @(StateLiftCont @s @m @a st))
     liftBind @m @a @b @k mx =
         MkStateTEq
             ( \st ->
@@ -247,8 +250,8 @@ instance LawfulMonadTrans (StateT s) where
                                         @m
                                         @(a, s)
                                         @(b, s)
+                                        @'(x, st)
                                         @(StateStep @s @m @a @b (LiftComp @(StateT s) @m @a @b k))
-                                        (x, st)
                                 )
                             )
                         )
@@ -323,7 +326,7 @@ putPut ::
 putPut s1 s2 =
     MkStateTEq
         ( \_ ->
-            mLeftId @m @((), s) @((), s) @(StateStep @s @m @() @() (PutSeq @s @m @() (PutOp @s @m s2))) ((), s1)
+            mLeftId @m @((), s) @((), s) @'( '(), s1) @(StateStep @s @m @() @() (PutSeq @s @m @() (PutOp @s @m s2)))
         )
 
 -- | State law (Put-Get): @put s >> get == put s >> pure s@.
@@ -345,13 +348,13 @@ putGet st =
                 @(BindOp m ((), s) (s, s) (PureOp m ((), s) '( '(), st)) (StateStep @s @m @() @s (PutSeq @s @m @s (GetOp @s @m))))
                 @(PureOp m (s, s) '(st, st))
                 @(BindOp m ((), s) (s, s) (PureOp m ((), s) '( '(), st)) (StateStep @s @m @() @s (PurePairCont @s @m st)))
-                (mLeftId @m @((), s) @(s, s) @(StateStep @s @m @() @s (PutSeq @s @m @s (GetOp @s @m))) ((), st))
+                (mLeftId @m @((), s) @(s, s) @'( '(), st) @(StateStep @s @m @() @s (PutSeq @s @m @s (GetOp @s @m))))
                 ( mSym
                     @m
                     @(s, s)
                     @(BindOp m ((), s) (s, s) (PureOp m ((), s) '( '(), st)) (StateStep @s @m @() @s (PurePairCont @s @m st)))
                     @(PureOp m (s, s) '(st, st))
-                    (mLeftId @m @((), s) @(s, s) @(StateStep @s @m @() @s (PurePairCont @s @m st)) ((), st))
+                    (mLeftId @m @((), s) @(s, s) @'( '(), st) @(StateStep @s @m @() @s (PurePairCont @s @m st)))
                 )
         )
 
@@ -367,7 +370,7 @@ getPut ::
 getPut =
     MkStateTEq
         ( \st ->
-            mLeftId @m @(s, s) @((), s) @(StateStep @s @m @s @() (PutCont @s @m)) (st, st)
+            mLeftId @m @(s, s) @((), s) @'(st, st) @(StateStep @s @m @s @() (PutCont @s @m))
         )
 
 -- | State law (Get-Get): @get >>= (\s1 -> get >>= (\s2 -> k s1 s2)) == get >>= (\s -> k s s)@.
@@ -394,14 +397,14 @@ getGet =
                     @(BindOp m (s, s) (a, s) (PureOp m (s, s) '(st, st)) (StateStep @s @m @s @a (GetGetStep @s @m @a k)))
                     @(BindOp m (s, s) (a, s) (PureOp m (s, s) '(st, st)) (StateStep @s @m @s @a (GetGetInner @s @m @a k st)))
                     @(UnStateT (k st st) st)
-                    (mLeftId @m @(s, s) @(a, s) @(StateStep @s @m @s @a (GetGetStep @s @m @a k)) (st, st))
-                    (mLeftId @m @(s, s) @(a, s) @(StateStep @s @m @s @a (GetGetInner @s @m @a k st)) (st, st))
+                    (mLeftId @m @(s, s) @(a, s) @'(st, st) @(StateStep @s @m @s @a (GetGetStep @s @m @a k)))
+                    (mLeftId @m @(s, s) @(a, s) @'(st, st) @(StateStep @s @m @s @a (GetGetInner @s @m @a k st)))
                 )
                 ( mSym
                     @m
                     @(a, s)
                     @(BindOp m (s, s) (a, s) (PureOp m (s, s) '(st, st)) (StateStep @s @m @s @a (DiagCont @s @m @a k)))
                     @(UnStateT (k st st) st)
-                    (mLeftId @m @(s, s) @(a, s) @(StateStep @s @m @s @a (DiagCont @s @m @a k)) (st, st))
+                    (mLeftId @m @(s, s) @(a, s) @'(st, st) @(StateStep @s @m @s @a (DiagCont @s @m @a k)))
                 )
         )

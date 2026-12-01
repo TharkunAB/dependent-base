@@ -71,6 +71,8 @@ instance (LawfulMonad m) => LawfulMonad (IdentityT m) where
         MkIdentityTEq (mSym @m @a @(UnIdentityT x) @(UnIdentityT y) eq)
     mTrans @a @x @y @z (MkIdentityTEq eq1) (MkIdentityTEq eq2) =
         MkIdentityTEq (mTrans @m @a @(UnIdentityT x) @(UnIdentityT y) @(UnIdentityT z) eq1 eq2)
+    mBindCongL @a @b @mx @my @k (MkIdentityTEq eq) =
+        MkIdentityTEq (mBindCongL @m @a @b @(UnIdentityT mx) @(UnIdentityT my) @(IdentityStep @m @a @b k) eq)
     mBindCong @a @b @my @f @g mx = case mx of
         MkIdentityT inner -> \(MkIdentityTEq eq) fg ->
             MkIdentityTEq
@@ -85,8 +87,8 @@ instance (LawfulMonad m) => LawfulMonad (IdentityT m) where
                     eq
                     (\x -> case fg x of MkIdentityTEq eqK -> eqK)
                 )
-    mLeftId @a @b @k x =
-        MkIdentityTEq (mLeftId @m @a @b @(IdentityStep @m @a @b k) x)
+    mLeftId @a @b @x @k =
+        MkIdentityTEq (mLeftId @m @a @b @x @(IdentityStep @m @a @b k))
     mRightId @a mx = case mx of
         MkIdentityT inner ->
             MkIdentityTEq
@@ -134,7 +136,7 @@ instance (LawfulMonad m) => LawfulMonad (IdentityT m) where
 
 instance LawfulMonadTrans IdentityT where
     tLift = MkIdentityT
-    liftReturn @m @a x = MkIdentityTEq (mRefl @m @a @(PureOp m a x))
+    liftReturn @m @a @x = MkIdentityTEq (mRefl @m @a @(PureOp m a x))
     liftBind @m @a @b @k mx =
         MkIdentityTEq
             ( mBindCong

@@ -105,6 +105,12 @@ class LawfulMonad (m :: Type -> Type) where
         MonadEq m a y z ->
         MonadEq m a x z
 
+    -- | Left congruence of 'BindOp' with erased scrutinees: @mx == my ==> (mx >>= k) == (my >>= k)@.
+    mBindCongL ::
+        forall a b (mx :: m a) (my :: m a) (k :: a %U -> m b).
+        MonadEq m a mx my ->
+        MonadEq m b (BindOp m a b mx k) (BindOp m a b my k)
+
     -- | Congruence of 'BindOp' in both the scrutinised computation and pointwise-equal continuations.
     mBindCong ::
         forall a b (my :: m a) (f :: a %U -> m b) (g :: a %U -> m b).
@@ -115,8 +121,7 @@ class LawfulMonad (m :: Type -> Type) where
 
     -- | Left identity law: @mPure x >>= k == k x@.
     mLeftId ::
-        forall a b (k :: a %U -> m b).
-        foreach (x :: a) ->
+        forall a b (x :: a) (k :: a %U -> m b).
         MonadEq m b (BindOp m a b (PureOp m a x) k) (k x)
 
     -- | Right identity law: @mx >>= mPure == mx@.
@@ -138,9 +143,8 @@ class LawfulMonadTrans (t :: (Type -> Type) -> Type -> Type) where
 
     -- | Lifting preserves 'mPure': @lift (pure x) == pure x@.
     liftReturn ::
-        forall m a.
+        forall m a (x :: a).
         (LawfulMonad m) =>
-        foreach (x :: a) ->
         MonadEq (t m) a (LiftOp t m a (PureOp m a x)) (PureOp (t m) a x)
 
     -- | Lifting preserves 'mBind': @lift (mx >>= k) == lift mx >>= (lift . k)@.
@@ -191,9 +195,10 @@ instance LawfulMonad Identity where
     mRefl = Refl
     mSym = sym
     mTrans = trans
+    mBindCongL Refl = Refl
     mBindCong mx = case mx of
         MkIdentity x -> \Refl fg -> fg x
-    mLeftId _ = Refl
+    mLeftId = Refl
     mRightId mx = case mx of MkIdentity _ -> Refl
     mAssoc mx = case mx of MkIdentity _ -> Refl
 
@@ -213,10 +218,11 @@ instance LawfulMonad Maybe where
     mRefl = Refl
     mSym = sym
     mTrans = trans
+    mBindCongL Refl = Refl
     mBindCong mx = case mx of
         Nothing -> \Refl _ -> Refl
         Just x -> \Refl fg -> fg x
-    mLeftId _ = Refl
+    mLeftId = Refl
     mRightId mx = case mx of
         Nothing -> Refl
         Just _ -> Refl
@@ -240,10 +246,11 @@ instance LawfulMonad (Either e) where
     mRefl = Refl
     mSym = sym
     mTrans = trans
+    mBindCongL Refl = Refl
     mBindCong mx = case mx of
         Left _ -> \Refl _ -> Refl
         Right x -> \Refl fg -> fg x
-    mLeftId _ = Refl
+    mLeftId = Refl
     mRightId mx = case mx of
         Left _ -> Refl
         Right _ -> Refl

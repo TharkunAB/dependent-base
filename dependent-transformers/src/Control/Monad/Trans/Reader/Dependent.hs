@@ -89,6 +89,9 @@ instance (LawfulMonad m) => LawfulMonad (ReaderT r m) where
         MkReaderTEq (\env -> mSym @m @a @(UnReaderT x env) @(UnReaderT y env) (eq env))
     mTrans @a @x @y @z (MkReaderTEq eq1) (MkReaderTEq eq2) =
         MkReaderTEq (\env -> mTrans @m @a @(UnReaderT x env) @(UnReaderT y env) @(UnReaderT z env) (eq1 env) (eq2 env))
+    mBindCongL @a @b @mx @my @k (MkReaderTEq eq) =
+        MkReaderTEq
+            (\env -> mBindCongL @m @a @b @(UnReaderT mx env) @(UnReaderT my env) @(ReaderStep @r @m @a @b k env) (eq env))
     mBindCong @a @b @my @f @g mx = case mx of
         MkReaderT fn -> \(MkReaderTEq eq) fg ->
             MkReaderTEq
@@ -104,8 +107,8 @@ instance (LawfulMonad m) => LawfulMonad (ReaderT r m) where
                         (eq env)
                         (\x -> case fg x of MkReaderTEq eqK -> eqK env)
                 )
-    mLeftId @a @b @k x =
-        MkReaderTEq (\env -> mLeftId @m @a @b @(ReaderStep @r @m @a @b k env) x)
+    mLeftId @a @b @x @k =
+        MkReaderTEq (\env -> mLeftId @m @a @b @x @(ReaderStep @r @m @a @b k env))
     mRightId @a mx = case mx of
         MkReaderT fn ->
             MkReaderTEq
@@ -155,7 +158,7 @@ instance (LawfulMonad m) => LawfulMonad (ReaderT r m) where
 
 instance LawfulMonadTrans (ReaderT r) where
     tLift mx = MkReaderT (\_ -> mx)
-    liftReturn @m @a x = MkReaderTEq (\_ -> mRefl @m @a @(PureOp m a x))
+    liftReturn @m @a @x = MkReaderTEq (\_ -> mRefl @m @a @(PureOp m a x))
     liftBind @m @a @b @k mx =
         MkReaderTEq
             ( \env ->
@@ -232,7 +235,7 @@ askLocal =
                 @r
                 @(BindOp m r r (PureOp m r env) (ReaderStep @r @m @r @r (AskMapCont @r @m f) env))
                 @(PureOp m r (f env))
-                (mLeftId @m @r @r @(ReaderStep @r @m @r @r (AskMapCont @r @m f) env) env)
+                (mLeftId @m @r @r @env @(ReaderStep @r @m @r @r (AskMapCont @r @m f) env))
         )
 
 -- | Reader law: @ask >>= (\_ -> mx) == mx@.
@@ -247,5 +250,5 @@ askBindDrop ::
 askBindDrop =
     MkReaderTEq
         ( \env ->
-            mLeftId @m @r @a @(ReaderStep @r @m @r @a (ConstCont @r @(ReaderT r m a) mx) env) env
+            mLeftId @m @r @a @env @(ReaderStep @r @m @r @a (ConstCont @r @(ReaderT r m a) mx) env)
         )

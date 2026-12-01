@@ -117,6 +117,9 @@ instance (LawfulMonad m) => LawfulMonad (ExceptT e m) where
         MkExceptTEq (mSym @m @(Either e a) @(UnExceptT x) @(UnExceptT y) eq)
     mTrans @a @x @y @z (MkExceptTEq eq1) (MkExceptTEq eq2) =
         MkExceptTEq (mTrans @m @(Either e a) @(UnExceptT x) @(UnExceptT y) @(UnExceptT z) eq1 eq2)
+    mBindCongL @a @b @mx @my @k (MkExceptTEq eq) =
+        MkExceptTEq
+            (mBindCongL @m @(Either e a) @(Either e b) @(UnExceptT mx) @(UnExceptT my) @(ExceptStep @e @m @a @b k) eq)
     mBindCong @a @b @my @f @g mx = case mx of
         MkExceptT inner -> \(MkExceptTEq eq) fg ->
             MkExceptTEq
@@ -134,8 +137,8 @@ instance (LawfulMonad m) => LawfulMonad (ExceptT e m) where
                         Right val -> case fg val of MkExceptTEq eqK -> eqK
                     )
                 )
-    mLeftId @a @b @k x =
-        MkExceptTEq (mLeftId @m @(Either e a) @(Either e b) @(ExceptStep @e @m @a @b k) (Right x))
+    mLeftId @a @b @x @k =
+        MkExceptTEq (mLeftId @m @(Either e a) @(Either e b) @(Right x) @(ExceptStep @e @m @a @b k))
     mRightId @a mx = case mx of
         MkExceptT inner ->
             MkExceptTEq
@@ -190,7 +193,7 @@ instance (LawfulMonad m) => LawfulMonad (ExceptT e m) where
                         (mRefl @m @(Either e a) @inner)
                         ( \res -> case res of
                             Left err ->
-                                mLeftId @m @(Either e b) @(Either e c) @(ExceptStep @e @m @b @c g) (Left err)
+                                mLeftId @m @(Either e b) @(Either e c) @(Left err) @(ExceptStep @e @m @b @c g)
                             Right val ->
                                 mRefl
                                     @m
@@ -202,8 +205,8 @@ instance (LawfulMonad m) => LawfulMonad (ExceptT e m) where
 
 instance LawfulMonadTrans (ExceptT e) where
     tLift mx = MkExceptT (mBind mx (\x -> mPure (Right x)))
-    liftReturn @m @a x =
-        MkExceptTEq (mLeftId @m @a @(Either e a) @(ExceptLiftCont @e @m @a) x)
+    liftReturn @m @a @x =
+        MkExceptTEq (mLeftId @m @a @(Either e a) @x @(ExceptLiftCont @e @m @a))
     liftBind @m @a @b @k mx =
         MkExceptTEq
             ( mTrans
@@ -247,8 +250,8 @@ instance LawfulMonadTrans (ExceptT e) where
                                     @m
                                     @(Either e a)
                                     @(Either e b)
+                                    @(Right x)
                                     @(ExceptStep @e @m @a @b (LiftComp @(ExceptT e) @m @a @b k))
-                                    (Right x)
                             )
                         )
                     )
@@ -318,7 +321,7 @@ throwBind ::
         (BindOp (ExceptT e m) a b (ThrowOp @e @m @a err) k)
         (ThrowOp @e @m @b err)
 throwBind err =
-    MkExceptTEq (mLeftId @m @(Either e a) @(Either e b) @(ExceptStep @e @m @a @b k) (Left err))
+    MkExceptTEq (mLeftId @m @(Either e a) @(Either e b) @(Left err) @(ExceptStep @e @m @a @b k))
 
 -- | Exception law: @catchE (pure x) h == pure x@.
 catchPure ::
@@ -331,7 +334,7 @@ catchPure ::
         (CatchOp @e @m @a (PureOp (ExceptT e m) a x) h)
         (PureOp (ExceptT e m) a x)
 catchPure x =
-    MkExceptTEq (mLeftId @m @(Either e a) @(Either e a) @(CatchStep @e @m @a h) (Right x))
+    MkExceptTEq (mLeftId @m @(Either e a) @(Either e a) @(Right x) @(CatchStep @e @m @a h))
 
 -- | Exception law: @catchE (throwE err) h == h err@.
 catchThrow ::
@@ -344,7 +347,7 @@ catchThrow ::
         (CatchOp @e @m @a (ThrowOp @e @m @a err) h)
         (h err)
 catchThrow err =
-    MkExceptTEq (mLeftId @m @(Either e a) @(Either e a) @(CatchStep @e @m @a h) (Left err))
+    MkExceptTEq (mLeftId @m @(Either e a) @(Either e a) @(Left err) @(CatchStep @e @m @a h))
 
 -- | Exception law: @catchE (catchE mx h1) h2 == catchE mx (\err -> catchE (h1 err) h2)@.
 catchAssoc ::
@@ -390,7 +393,7 @@ catchAssoc mx = case mx of
                                 @(Either e a)
                                 @(BindOp m (Either e a) (Either e a) (UnExceptT (h1 err)) (CatchStep @e @m @a h2))
                         Right val ->
-                            mLeftId @m @(Either e a) @(Either e a) @(CatchStep @e @m @a h2) (Right val)
+                            mLeftId @m @(Either e a) @(Either e a) @(Right val) @(CatchStep @e @m @a h2)
                     )
                 )
             )
