@@ -31,6 +31,7 @@ module Data.Tuple.Dependent (
     prodDistribEitherLIso,
 ) where
 
+import Data.Decision (Void, absurd)
 import Data.Function.Dependent ((.))
 import Data.Tuple.Dependent.Internal (
     Iso (..),
@@ -54,7 +55,6 @@ import Data.Tuple.Dependent.Internal (
     unitPairRTo (..),
  )
 import Data.Type.Equality.Dependent (cong, trans, (:~:) (Refl))
-import Data.Void (Void, absurd)
 import Prelude (Either (..), id)
 
 -- | Swapping a pair twice returns the original pair.

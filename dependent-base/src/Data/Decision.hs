@@ -40,8 +40,15 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Nat.Dependent (Nat (..))
 import Data.Type.Equality.Dependent (Matchability, cong, cong2, (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
-import Data.Void (Void, absurd)
+import Data.Void (Void)
 import Prelude (Bool (..), Either (..), Maybe (..), Ordering (..))
+
+{- | Eliminate a contradiction of type 'Void' to any type @a@.
+Defined directly by empty case analysis rather than re-exported from
+"Data.Void" so @-fwrite-totality@ certifies totality across downstream proofs.
+-}
+absurd :: Void -> a
+absurd v = case v of {}
 
 -- | Constructive refutation of proposition @p@.
 type Not (p :: Type) = p -> Void
