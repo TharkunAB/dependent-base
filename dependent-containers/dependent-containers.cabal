@@ -20,9 +20,12 @@ build-type: Simple
 
 library
   exposed-modules:
+    Data.IntMap.Dependent
+    Data.IntSet.Dependent
     Data.List.Sorted.Dependent
     Data.Map.Dependent
     Data.NatMap.Dependent
+    Data.NatSet.Dependent
     Data.Sequence.Dependent
     Data.Set.Dependent
     Data.Tree.AVL.Dependent
@@ -33,6 +36,7 @@ library
   other-modules:
     Data.List.Sorted.Dependent.Internal
     Data.NatMap.Dependent.Internal
+    Data.NatSet.Dependent.Internal
     Data.Tree.BST.Dependent.Internal
     Data.Tree.Dependent.Internal
 

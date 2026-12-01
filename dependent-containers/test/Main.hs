@@ -10,6 +10,8 @@ import Data.Bool.Dependent (Bool (..), not (..), (&&))
 import Data.Decision (Dec (..), DecEq (..))
 import Data.Fin.Dependent (Fin (..))
 import Data.Function.Dependent ((.))
+import Data.IntMap.Dependent qualified as IM
+import Data.IntSet.Dependent qualified as IS
 import Data.List.Dependent (size)
 import Data.List.Sorted.Dependent (
     Perm,
@@ -26,6 +28,7 @@ import Data.List.Sorted.Dependent (
 import Data.Map.Dependent qualified as M
 import Data.Nat.Dependent (Nat (..), compareNat (..), plus (..))
 import Data.NatMap.Dependent qualified as NM
+import Data.NatSet.Dependent qualified as NS
 import Data.Relation.Dependent (natIsTotalOrder)
 import Data.Sequence.Dependent qualified as Seq
 import Data.Set.Dependent qualified as S
@@ -55,7 +58,7 @@ import Data.Tree.Dependent (
  )
 import Data.Tree.RedBlack.Dependent qualified as RB
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Prelude (IO, Maybe (..), String, error, id, pure, putStrLn, (<>), (==))
+import Prelude (IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
 assertBool _ True = pure ()
@@ -313,5 +316,94 @@ main = do
     let rbMapped = RB.mapRBMap not rbZig
     assertBool "rbMapped lookup 5" (RB.lookupRBMap compareNat 5 rbMapped == Just False)
     assertBool "rbMapped blackHeight preserved" (RB.blackHeightRBMap rbMapped == RB.blackHeightRBMap rbZig)
+
+    -- Exercise binary radix set NatSet + full propositional set-algebra proofs
+    let ns1 = NS.fromListNatSet (0 : 3 : 6 : 10 : [])
+        ns2 = NS.fromListNatSet (3 : 6 : 9 : [])
+        nsUnion = NS.unionNatSet ns1 ns2
+        nsInter = NS.interNatSet ns1 ns2
+        nsDiff = NS.diffNatSet ns1 ns2
+    assertBool "natSet size ns1" (NS.sizeNatSet ns1 == 4)
+    assertBool "natSet union size" (NS.sizeNatSet nsUnion == 5)
+    assertBool "natSet inter size" (NS.sizeNatSet nsInter == 2)
+    assertBool "natSet diff size" (NS.sizeNatSet nsDiff == 2)
+    assertBool "natSet union member 9" (NS.memberNatSet 9 nsUnion)
+    assertBool "natSet inter member 6" (NS.memberNatSet 6 nsInter)
+    assertBool "natSet inter not member 10" (not (NS.memberNatSet 10 nsInter))
+    assertBool "natSet diff member 0" (NS.memberNatSet 0 nsDiff)
+    assertBool "natSet diff not member 3" (not (NS.memberNatSet 3 nsDiff))
+    let emptyS = NS.MkNatSet False NS.PSEmpty
+        sA = NS.insertBinSet (NM.BPos (NM.PX1 NM.POne)) (NS.insertBinSet NM.BZero emptyS)
+        sB = NS.insertBinSet (NM.BPos (NM.PX0 NM.POne)) (NS.insertBinSet NM.BZero emptyS)
+    case ( NS.memberBinEmpty NM.BZero
+         , NS.memberBinInsertSame (NM.BPos (NM.PX1 NM.POne)) emptyS
+         , NS.memberBinInsertOther NM.BZero (NM.BPos NM.POne) (\case {}) emptyS
+         , NS.memberBinDeleteSame (NM.BPos (NM.PX1 NM.POne)) sA
+         , NS.memberBinDeleteOther NM.BZero (NM.BPos (NM.PX1 NM.POne)) (\case {}) sA
+         , NS.memberBinUnion (NM.BPos (NM.PX0 NM.POne)) sA sB
+         , NS.memberBinInter NM.BZero sA sB
+         , NS.memberBinDiff (NM.BPos (NM.PX1 NM.POne)) sA sB
+         ) of
+        (Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl) -> pure ()
+
+    -- Exercise big-endian Patricia trie IntMap and IntSet (including negative & boundary Int keys)
+    let im1 :: IM.IntMap Int
+        im1 =
+            IM.fromList
+                ( (10, 100)
+                    : (negate 5, 50)
+                    : (0, 1)
+                    : (minBound, 7)
+                    : (maxBound, 9)
+                    : (3, 30)
+                    : (10, 101)
+                    : []
+                )
+        im2 :: IM.IntMap Int
+        im2 = IM.fromList ((negate 5, 5) : (3, 3) : (42, 420) : (0, 2) : [])
+    assertBool "intMap invariant im1" (IM.checkInvariant im1)
+    assertBool "intMap invariant im2" (IM.checkInvariant im2)
+    assertBool "intMap size" (IM.size im1 == 6)
+    assertBool "intMap lookup 10 updated" (IM.lookup 10 im1 == Just 101)
+    assertBool "intMap lookup -5" (IM.lookup (negate 5) im1 == Just 50)
+    assertBool "intMap lookup minBound" (IM.lookup minBound im1 == Just 7)
+    assertBool "intMap lookup maxBound" (IM.lookup maxBound im1 == Just 9)
+    assertBool "intMap lookup absent" (IM.lookup 99 im1 == Nothing)
+    assertBool
+        "intMap toAscList signed order"
+        ( IM.toAscList im1
+            == ( (minBound, 7)
+                    : (negate 5, 50)
+                    : (0, 1)
+                    : (3, 30)
+                    : (10, 101)
+                    : (maxBound, 9)
+                    : []
+               )
+        )
+    let imDel = IM.delete (negate 5) (IM.delete 10 im1)
+    assertBool "intMap delete invariant" (IM.checkInvariant imDel)
+    assertBool "intMap delete size" (IM.size imDel == 4)
+    assertBool "intMap delete lookup -5" (IM.lookup (negate 5) imDel == Nothing)
+    assertBool "intMap delete preserves minBound" (IM.lookup minBound imDel == Just 7)
+    let imUnion = IM.unionWith (+) im1 im2
+        imInter = IM.intersectionWith (+) im1 im2
+        imDiff = IM.difference im1 im2
+    assertBool "intMap union invariant" (IM.checkInvariant imUnion)
+    assertBool "intMap inter invariant" (IM.checkInvariant imInter)
+    assertBool "intMap diff invariant" (IM.checkInvariant imDiff)
+    assertBool "intMap union lookup 3" (IM.lookup 3 imUnion == Just 33)
+    assertBool "intMap union lookup 42" (IM.lookup 42 imUnion == Just 420)
+    assertBool "intMap inter toAscList" (IM.toAscList imInter == ((negate 5, 55) : (0, 3) : (3, 33) : []))
+    assertBool "intMap diff toAscList" (IM.toAscList imDiff == ((minBound, 7) : (10, 101) : (maxBound, 9) : []))
+
+    let is1 = IS.fromList (5 : negate 2 : 0 : 100 : negate 2 : [])
+        is2 = IS.fromList (0 : 100 : 7 : [])
+    assertBool "intSet invariant" (IS.checkInvariant is1 && IS.checkInvariant (IS.union is1 is2))
+    assertBool "intSet size" (IS.size is1 == 4)
+    assertBool "intSet toAscList" (IS.toAscList is1 == (negate 2 : 0 : 5 : 100 : []))
+    assertBool "intSet union" (IS.toAscList (IS.union is1 is2) == (negate 2 : 0 : 5 : 7 : 100 : []))
+    assertBool "intSet inter" (IS.toAscList (IS.intersection is1 is2) == (0 : 100 : []))
+    assertBool "intSet diff" (IS.toAscList (IS.difference is1 is2) == (negate 2 : 5 : []))
 
     putStrLn "dependent-containers-laws: ok"
