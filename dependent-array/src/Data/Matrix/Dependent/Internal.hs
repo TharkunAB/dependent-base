@@ -62,7 +62,7 @@ import Data.Array.Dependent.Internal (Ix (..), finToIx, natToInt#)
 import Data.Array.Int.Dependent.Internal (IntArray (..))
 import Data.Fin.Dependent (Fin)
 import Data.Kind (Type)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (Nat)
 import Foreign.Storable (sizeOf)
 import GHC.Exts (
@@ -390,11 +390,11 @@ readMIntMatrixIx ::
     Ix r ->
     Ix c ->
     MIntMatrix r c %1 ->
-    LPair (Ur Int) (MIntMatrix r c)
+    (Ur Int, MIntMatrix r c)
 readMIntMatrixIx (UnsafeMkIx i#) (UnsafeMkIx j#) (UnsafeMkMIntMatrix r# c# mba#) =
     runRW# $ \s0 ->
         case readIntArray# mba# (i# *# c# +# j#) s0 of
-            (# _, v# #) -> LPair (Ur (I# v#)) (UnsafeMkMIntMatrix r# c# mba#)
+            (# _, v# #) -> (Ur (I# v#), UnsafeMkMIntMatrix r# c# mba#)
 {-# INLINE readMIntMatrixIx #-}
 
 -- | Write an unboxed 'Int' into a linear 'MIntMatrix' in place with zero runtime bounds checks.
@@ -421,7 +421,7 @@ modifyMIntMatrixIx ::
     MIntMatrix r c
 modifyMIntMatrixIx ix jx f m0 =
     case readMIntMatrixIx ix jx m0 of
-        LPair (Ur x) m1 -> writeMIntMatrixIx ix jx (f x) m1
+        (Ur x, m1) -> writeMIntMatrixIx ix jx (f x) m1
 {-# INLINE modifyMIntMatrixIx #-}
 
 -- | Zero-copy safe freeze: consumes the unique 'MIntMatrix' and returns an immutable 'IntMatrix'.

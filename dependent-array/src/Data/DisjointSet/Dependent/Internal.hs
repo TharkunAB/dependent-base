@@ -28,7 +28,7 @@ module Data.DisjointSet.Dependent.Internal (
 import Data.Array.Dependent.Internal (Ix (..), finToIx, natToInt#)
 import Data.Array.Int.Dependent.Internal (IntArray (..))
 import Data.Fin.Dependent (Fin)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (Nat)
 import Foreign.Storable (sizeOf)
 import GHC.Exts (
@@ -142,60 +142,60 @@ allocDisjointSet n k =
 {-# INLINE allocDisjointSet #-}
 
 -- | Validate a runtime 'Int' against a disjoint-set domain @0 .. n-1@.
-mkDisjointIx :: Int -> DisjointSet n %1 -> LPair (Ur (Maybe (Ix n))) (DisjointSet n)
+mkDisjointIx :: Int -> DisjointSet n %1 -> (Ur (Maybe (Ix n)), DisjointSet n)
 mkDisjointIx i = unsafeCoerce (mkDisjointIxUnrestricted i)
 {-# INLINE mkDisjointIx #-}
 
-mkDisjointIxUnrestricted :: Int -> DisjointSet n -> LPair (Ur (Maybe (Ix n))) (DisjointSet n)
+mkDisjointIxUnrestricted :: Int -> DisjointSet n -> (Ur (Maybe (Ix n)), DisjointSet n)
 mkDisjointIxUnrestricted (I# i#) ds@(UnsafeMkDisjointSet n# _ _ _) =
     case i# >=# 0# of
         1# -> case i# <# n# of
-            1# -> LPair (Ur (Just (UnsafeMkIx i#))) ds
-            _ -> LPair (Ur Nothing) ds
-        _ -> LPair (Ur Nothing) ds
+            1# -> (Ur (Just (UnsafeMkIx i#)), ds)
+            _ -> (Ur Nothing, ds)
+        _ -> (Ur Nothing, ds)
 {-# INLINE mkDisjointIxUnrestricted #-}
 
 -- | Read the total number of elements @n@ in O(1).
-sizeDisjointSet :: DisjointSet n %1 -> LPair (Ur Int) (DisjointSet n)
+sizeDisjointSet :: DisjointSet n %1 -> (Ur Int, DisjointSet n)
 sizeDisjointSet = unsafeCoerce sizeDisjointSetUnrestricted
 {-# INLINE sizeDisjointSet #-}
 
-sizeDisjointSetUnrestricted :: DisjointSet n -> LPair (Ur Int) (DisjointSet n)
-sizeDisjointSetUnrestricted ds@(UnsafeMkDisjointSet n# _ _ _) = LPair (Ur (I# n#)) ds
+sizeDisjointSetUnrestricted :: DisjointSet n -> (Ur Int, DisjointSet n)
+sizeDisjointSetUnrestricted ds@(UnsafeMkDisjointSet n# _ _ _) = (Ur (I# n#), ds)
 {-# INLINE sizeDisjointSetUnrestricted #-}
 
 -- | Read the current number of disjoint connected components in O(1).
-numComponents :: DisjointSet n %1 -> LPair (Ur Int) (DisjointSet n)
+numComponents :: DisjointSet n %1 -> (Ur Int, DisjointSet n)
 numComponents = unsafeCoerce numComponentsUnrestricted
 {-# INLINE numComponents #-}
 
-numComponentsUnrestricted :: DisjointSet n -> LPair (Ur Int) (DisjointSet n)
-numComponentsUnrestricted ds@(UnsafeMkDisjointSet _ comps# _ _) = LPair (Ur (I# comps#)) ds
+numComponentsUnrestricted :: DisjointSet n -> (Ur Int, DisjointSet n)
+numComponentsUnrestricted ds@(UnsafeMkDisjointSet _ comps# _ _) = (Ur (I# comps#), ds)
 {-# INLINE numComponentsUnrestricted #-}
 
 -- | Find the canonical representative of a verified index with path halving.
-findIx :: Ix n -> DisjointSet n %1 -> LPair (Ur (Ix n)) (DisjointSet n)
+findIx :: Ix n -> DisjointSet n %1 -> (Ur (Ix n), DisjointSet n)
 findIx i = unsafeCoerce (findIxUnrestricted i)
 {-# INLINE findIx #-}
 
-findIxUnrestricted :: Ix n -> DisjointSet n -> LPair (Ur (Ix n)) (DisjointSet n)
+findIxUnrestricted :: Ix n -> DisjointSet n -> (Ur (Ix n), DisjointSet n)
 findIxUnrestricted (UnsafeMkIx x#) ds@(UnsafeMkDisjointSet _ _ parent# _) =
     runRW# $ \s0 ->
         case findRootLoop# parent# x# s0 of
-            (# _, root# #) -> LPair (Ur (UnsafeMkIx root#)) ds
+            (# _, root# #) -> (Ur (UnsafeMkIx root#), ds)
 {-# INLINE findIxUnrestricted #-}
 
 -- | Find the canonical representative of a 'Fin' index with path halving.
-findFin :: Fin n -> DisjointSet n %1 -> LPair (Ur (Ix n)) (DisjointSet n)
+findFin :: Fin n -> DisjointSet n %1 -> (Ur (Ix n), DisjointSet n)
 findFin i = findIx (finToIx i)
 {-# INLINE findFin #-}
 
 -- | Check whether two verified indices belong to the same connected component.
-sameSetIx :: Ix n -> Ix n -> DisjointSet n %1 -> LPair (Ur Bool) (DisjointSet n)
+sameSetIx :: Ix n -> Ix n -> DisjointSet n %1 -> (Ur Bool, DisjointSet n)
 sameSetIx i j = unsafeCoerce (sameSetIxUnrestricted i j)
 {-# INLINE sameSetIx #-}
 
-sameSetIxUnrestricted :: Ix n -> Ix n -> DisjointSet n -> LPair (Ur Bool) (DisjointSet n)
+sameSetIxUnrestricted :: Ix n -> Ix n -> DisjointSet n -> (Ur Bool, DisjointSet n)
 sameSetIxUnrestricted (UnsafeMkIx x#) (UnsafeMkIx y#) ds@(UnsafeMkDisjointSet _ _ parent# _) =
     runRW# $ \s0 ->
         case findRootLoop# parent# x# s0 of
@@ -203,12 +203,12 @@ sameSetIxUnrestricted (UnsafeMkIx x#) (UnsafeMkIx y#) ds@(UnsafeMkDisjointSet _ 
                 case findRootLoop# parent# y# s1 of
                     (# _, ry# #) ->
                         case rx# ==# ry# of
-                            1# -> LPair (Ur True) ds
-                            _ -> LPair (Ur False) ds
+                            1# -> (Ur True, ds)
+                            _ -> (Ur False, ds)
 {-# INLINE sameSetIxUnrestricted #-}
 
 -- | Check whether two 'Fin' indices belong to the same connected component.
-sameSetFin :: Fin n -> Fin n -> DisjointSet n %1 -> LPair (Ur Bool) (DisjointSet n)
+sameSetFin :: Fin n -> Fin n -> DisjointSet n %1 -> (Ur Bool, DisjointSet n)
 sameSetFin i j = sameSetIx (finToIx i) (finToIx j)
 {-# INLINE sameSetFin #-}
 
@@ -216,11 +216,11 @@ sameSetFin i j = sameSetIx (finToIx i) (finToIx j)
 Returns 'True' when two distinct components were merged and 'False' when
 both indices were already in the same component.
 -}
-unionIx :: Ix n -> Ix n -> DisjointSet n %1 -> LPair (Ur Bool) (DisjointSet n)
+unionIx :: Ix n -> Ix n -> DisjointSet n %1 -> (Ur Bool, DisjointSet n)
 unionIx i j = unsafeCoerce (unionIxUnrestricted i j)
 {-# INLINE unionIx #-}
 
-unionIxUnrestricted :: Ix n -> Ix n -> DisjointSet n -> LPair (Ur Bool) (DisjointSet n)
+unionIxUnrestricted :: Ix n -> Ix n -> DisjointSet n -> (Ur Bool, DisjointSet n)
 unionIxUnrestricted (UnsafeMkIx x#) (UnsafeMkIx y#) ds@(UnsafeMkDisjointSet n# comps# parent# rank#) =
     runRW# $ \s0 ->
         case findRootLoop# parent# x# s0 of
@@ -228,7 +228,7 @@ unionIxUnrestricted (UnsafeMkIx x#) (UnsafeMkIx y#) ds@(UnsafeMkDisjointSet n# c
                 case findRootLoop# parent# y# s1 of
                     (# s2, ry# #) ->
                         case rx# ==# ry# of
-                            1# -> LPair (Ur False) ds
+                            1# -> (Ur False, ds)
                             _ ->
                                 case readIntArray# rank# rx# s2 of
                                     (# s3, rkx# #) ->
@@ -237,20 +237,20 @@ unionIxUnrestricted (UnsafeMkIx x#) (UnsafeMkIx y#) ds@(UnsafeMkDisjointSet n# c
                                                 case rkx# <# rky# of
                                                     1# ->
                                                         case writeIntArray# parent# rx# ry# s4 of
-                                                            _ -> LPair (Ur True) (UnsafeMkDisjointSet n# (comps# -# 1#) parent# rank#)
+                                                            _ -> (Ur True, UnsafeMkDisjointSet n# (comps# -# 1#) parent# rank#)
                                                     _ ->
                                                         case rkx# ># rky# of
                                                             1# ->
                                                                 case writeIntArray# parent# ry# rx# s4 of
-                                                                    _ -> LPair (Ur True) (UnsafeMkDisjointSet n# (comps# -# 1#) parent# rank#)
+                                                                    _ -> (Ur True, UnsafeMkDisjointSet n# (comps# -# 1#) parent# rank#)
                                                             _ ->
                                                                 case writeIntArray# parent# ry# rx# s4 of
                                                                     s5 -> case writeIntArray# rank# rx# (rkx# +# 1#) s5 of
-                                                                        _ -> LPair (Ur True) (UnsafeMkDisjointSet n# (comps# -# 1#) parent# rank#)
+                                                                        _ -> (Ur True, UnsafeMkDisjointSet n# (comps# -# 1#) parent# rank#)
 {-# INLINE unionIxUnrestricted #-}
 
 -- | Merge the components of two 'Fin' indices using union-by-rank.
-unionFin :: Fin n -> Fin n -> DisjointSet n %1 -> LPair (Ur Bool) (DisjointSet n)
+unionFin :: Fin n -> Fin n -> DisjointSet n %1 -> (Ur Bool, DisjointSet n)
 unionFin i j = unionIx (finToIx i) (finToIx j)
 {-# INLINE unionFin #-}
 

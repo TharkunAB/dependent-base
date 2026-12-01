@@ -30,7 +30,7 @@ module Data.RingBuffer.Dependent.Internal (
 ) where
 
 import Data.Array.Dependent.Internal (natToInt#)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (LTNat, Nat (..))
 import GHC.Exts (
     Int (..),
@@ -115,87 +115,87 @@ allocRing cap _ k =
 {-# INLINE allocRing #-}
 
 -- | Read the static capacity as a runtime 'Int'.
-capacityRing :: RingBuffer cap a %1 -> LPair (Ur Int) (RingBuffer cap a)
+capacityRing :: RingBuffer cap a %1 -> (Ur Int, RingBuffer cap a)
 capacityRing = unsafeCoerce capacityRingUnrestricted
 {-# INLINE capacityRing #-}
 
-capacityRingUnrestricted :: RingBuffer cap a -> LPair (Ur Int) (RingBuffer cap a)
-capacityRingUnrestricted rb@(UnsafeMkRingBuffer cap# _ _ _) = LPair (Ur (I# cap#)) rb
+capacityRingUnrestricted :: RingBuffer cap a -> (Ur Int, RingBuffer cap a)
+capacityRingUnrestricted rb@(UnsafeMkRingBuffer cap# _ _ _) = (Ur (I# cap#), rb)
 {-# INLINE capacityRingUnrestricted #-}
 
 -- | Read the current number of stored elements in O(1).
-lengthRing :: RingBuffer cap a %1 -> LPair (Ur Int) (RingBuffer cap a)
+lengthRing :: RingBuffer cap a %1 -> (Ur Int, RingBuffer cap a)
 lengthRing = unsafeCoerce lengthRingUnrestricted
 {-# INLINE lengthRing #-}
 
-lengthRingUnrestricted :: RingBuffer cap a -> LPair (Ur Int) (RingBuffer cap a)
-lengthRingUnrestricted rb@(UnsafeMkRingBuffer _ _ len# _) = LPair (Ur (I# len#)) rb
+lengthRingUnrestricted :: RingBuffer cap a -> (Ur Int, RingBuffer cap a)
+lengthRingUnrestricted rb@(UnsafeMkRingBuffer _ _ len# _) = (Ur (I# len#), rb)
 {-# INLINE lengthRingUnrestricted #-}
 
 -- | Check whether the ring buffer is empty in O(1).
-isEmptyRing :: RingBuffer cap a %1 -> LPair (Ur Bool) (RingBuffer cap a)
+isEmptyRing :: RingBuffer cap a %1 -> (Ur Bool, RingBuffer cap a)
 isEmptyRing = unsafeCoerce isEmptyRingUnrestricted
 {-# INLINE isEmptyRing #-}
 
-isEmptyRingUnrestricted :: RingBuffer cap a -> LPair (Ur Bool) (RingBuffer cap a)
+isEmptyRingUnrestricted :: RingBuffer cap a -> (Ur Bool, RingBuffer cap a)
 isEmptyRingUnrestricted rb@(UnsafeMkRingBuffer _ _ len# _) =
     case len# ==# 0# of
-        1# -> LPair (Ur True) rb
-        _ -> LPair (Ur False) rb
+        1# -> (Ur True, rb)
+        _ -> (Ur False, rb)
 {-# INLINE isEmptyRingUnrestricted #-}
 
 -- | Check whether the ring buffer is full in O(1).
-isFullRing :: RingBuffer cap a %1 -> LPair (Ur Bool) (RingBuffer cap a)
+isFullRing :: RingBuffer cap a %1 -> (Ur Bool, RingBuffer cap a)
 isFullRing = unsafeCoerce isFullRingUnrestricted
 {-# INLINE isFullRing #-}
 
-isFullRingUnrestricted :: RingBuffer cap a -> LPair (Ur Bool) (RingBuffer cap a)
+isFullRingUnrestricted :: RingBuffer cap a -> (Ur Bool, RingBuffer cap a)
 isFullRingUnrestricted rb@(UnsafeMkRingBuffer cap# _ len# _) =
     case len# ==# cap# of
-        1# -> LPair (Ur True) rb
-        _ -> LPair (Ur False) rb
+        1# -> (Ur True, rb)
+        _ -> (Ur False, rb)
 {-# INLINE isFullRingUnrestricted #-}
 
 -- | Append an element to the back in O(1); returns 'False' when full.
-pushBackRing :: a -> RingBuffer cap a %1 -> LPair (Ur Bool) (RingBuffer cap a)
+pushBackRing :: a -> RingBuffer cap a %1 -> (Ur Bool, RingBuffer cap a)
 pushBackRing x = unsafeCoerce (pushBackRingUnrestricted x)
 {-# INLINE pushBackRing #-}
 
-pushBackRingUnrestricted :: a -> RingBuffer cap a -> LPair (Ur Bool) (RingBuffer cap a)
+pushBackRingUnrestricted :: a -> RingBuffer cap a -> (Ur Bool, RingBuffer cap a)
 pushBackRingUnrestricted x rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
     case len# ==# cap# of
-        1# -> LPair (Ur False) rb
+        1# -> (Ur False, rb)
         _ ->
             let slot# = addMod# head# len# cap#
              in runRW# $ \s ->
                     case writeArray# marr# slot# x s of
-                        _ -> LPair (Ur True) (UnsafeMkRingBuffer cap# head# (len# +# 1#) marr#)
+                        _ -> (Ur True, UnsafeMkRingBuffer cap# head# (len# +# 1#) marr#)
 {-# INLINE pushBackRingUnrestricted #-}
 
 -- | Prepend an element to the front in O(1); returns 'False' when full.
-pushFrontRing :: a -> RingBuffer cap a %1 -> LPair (Ur Bool) (RingBuffer cap a)
+pushFrontRing :: a -> RingBuffer cap a %1 -> (Ur Bool, RingBuffer cap a)
 pushFrontRing x = unsafeCoerce (pushFrontRingUnrestricted x)
 {-# INLINE pushFrontRing #-}
 
-pushFrontRingUnrestricted :: a -> RingBuffer cap a -> LPair (Ur Bool) (RingBuffer cap a)
+pushFrontRingUnrestricted :: a -> RingBuffer cap a -> (Ur Bool, RingBuffer cap a)
 pushFrontRingUnrestricted x rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
     case len# ==# cap# of
-        1# -> LPair (Ur False) rb
+        1# -> (Ur False, rb)
         _ ->
             let newHead# = prevIdx# head# cap#
              in runRW# $ \s ->
                     case writeArray# marr# newHead# x s of
-                        _ -> LPair (Ur True) (UnsafeMkRingBuffer cap# newHead# (len# +# 1#) marr#)
+                        _ -> (Ur True, UnsafeMkRingBuffer cap# newHead# (len# +# 1#) marr#)
 {-# INLINE pushFrontRingUnrestricted #-}
 
 {- | Append an element to the back in O(1), overwriting and returning the oldest
 front element when the ring buffer is already full.
 -}
-pushOverwriteRing :: a -> RingBuffer cap a %1 -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+pushOverwriteRing :: a -> RingBuffer cap a %1 -> (Ur (Maybe a), RingBuffer cap a)
 pushOverwriteRing x = unsafeCoerce (pushOverwriteRingUnrestricted x)
 {-# INLINE pushOverwriteRing #-}
 
-pushOverwriteRingUnrestricted :: a -> RingBuffer cap a -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+pushOverwriteRingUnrestricted :: a -> RingBuffer cap a -> (Ur (Maybe a), RingBuffer cap a)
 pushOverwriteRingUnrestricted x (UnsafeMkRingBuffer cap# head# len# marr#) =
     case len# ==# cap# of
         1# ->
@@ -205,23 +205,23 @@ pushOverwriteRingUnrestricted x (UnsafeMkRingBuffer cap# head# len# marr#) =
                         case writeArray# marr# head# x s1 of
                             _ ->
                                 let newHead# = nextIdx# head# cap#
-                                 in LPair (Ur (Just evicted)) (UnsafeMkRingBuffer cap# newHead# len# marr#)
+                                 in (Ur (Just evicted), UnsafeMkRingBuffer cap# newHead# len# marr#)
         _ ->
             let slot# = addMod# head# len# cap#
              in runRW# $ \s ->
                     case writeArray# marr# slot# x s of
-                        _ -> LPair (Ur Nothing) (UnsafeMkRingBuffer cap# head# (len# +# 1#) marr#)
+                        _ -> (Ur Nothing, UnsafeMkRingBuffer cap# head# (len# +# 1#) marr#)
 {-# INLINE pushOverwriteRingUnrestricted #-}
 
 -- | Remove and return the front element in O(1), clearing its backing slot.
-popFrontRing :: RingBuffer cap a %1 -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+popFrontRing :: RingBuffer cap a %1 -> (Ur (Maybe a), RingBuffer cap a)
 popFrontRing = unsafeCoerce popFrontRingUnrestricted
 {-# INLINE popFrontRing #-}
 
-popFrontRingUnrestricted :: RingBuffer cap a -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+popFrontRingUnrestricted :: RingBuffer cap a -> (Ur (Maybe a), RingBuffer cap a)
 popFrontRingUnrestricted rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
     case len# ==# 0# of
-        1# -> LPair (Ur Nothing) rb
+        1# -> (Ur Nothing, rb)
         _ ->
             runRW# $ \s0 ->
                 case readArray# marr# head# s0 of
@@ -229,64 +229,64 @@ popFrontRingUnrestricted rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
                         case writeArray# marr# head# emptyRingSlot s1 of
                             _ ->
                                 let newHead# = nextIdx# head# cap#
-                                 in LPair (Ur (Just val)) (UnsafeMkRingBuffer cap# newHead# (len# -# 1#) marr#)
+                                 in (Ur (Just val), UnsafeMkRingBuffer cap# newHead# (len# -# 1#) marr#)
 {-# INLINE popFrontRingUnrestricted #-}
 
 -- | Remove and return the back element in O(1), clearing its backing slot.
-popBackRing :: RingBuffer cap a %1 -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+popBackRing :: RingBuffer cap a %1 -> (Ur (Maybe a), RingBuffer cap a)
 popBackRing = unsafeCoerce popBackRingUnrestricted
 {-# INLINE popBackRing #-}
 
-popBackRingUnrestricted :: RingBuffer cap a -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+popBackRingUnrestricted :: RingBuffer cap a -> (Ur (Maybe a), RingBuffer cap a)
 popBackRingUnrestricted rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
     case len# ==# 0# of
-        1# -> LPair (Ur Nothing) rb
+        1# -> (Ur Nothing, rb)
         _ ->
             let back# = addMod# head# (len# -# 1#) cap#
              in runRW# $ \s0 ->
                     case readArray# marr# back# s0 of
                         (# s1, val #) ->
                             case writeArray# marr# back# emptyRingSlot s1 of
-                                _ -> LPair (Ur (Just val)) (UnsafeMkRingBuffer cap# head# (len# -# 1#) marr#)
+                                _ -> (Ur (Just val), UnsafeMkRingBuffer cap# head# (len# -# 1#) marr#)
 {-# INLINE popBackRingUnrestricted #-}
 
 -- | Read the front element without removing it in O(1).
-peekFrontRing :: RingBuffer cap a %1 -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+peekFrontRing :: RingBuffer cap a %1 -> (Ur (Maybe a), RingBuffer cap a)
 peekFrontRing = unsafeCoerce peekFrontRingUnrestricted
 {-# INLINE peekFrontRing #-}
 
-peekFrontRingUnrestricted :: RingBuffer cap a -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+peekFrontRingUnrestricted :: RingBuffer cap a -> (Ur (Maybe a), RingBuffer cap a)
 peekFrontRingUnrestricted rb@(UnsafeMkRingBuffer _ head# len# marr#) =
     case len# ==# 0# of
-        1# -> LPair (Ur Nothing) rb
+        1# -> (Ur Nothing, rb)
         _ ->
             runRW# $ \s ->
                 case readArray# marr# head# s of
-                    (# _, val #) -> LPair (Ur (Just val)) rb
+                    (# _, val #) -> (Ur (Just val), rb)
 {-# INLINE peekFrontRingUnrestricted #-}
 
 -- | Read the back element without removing it in O(1).
-peekBackRing :: RingBuffer cap a %1 -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+peekBackRing :: RingBuffer cap a %1 -> (Ur (Maybe a), RingBuffer cap a)
 peekBackRing = unsafeCoerce peekBackRingUnrestricted
 {-# INLINE peekBackRing #-}
 
-peekBackRingUnrestricted :: RingBuffer cap a -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+peekBackRingUnrestricted :: RingBuffer cap a -> (Ur (Maybe a), RingBuffer cap a)
 peekBackRingUnrestricted rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
     case len# ==# 0# of
-        1# -> LPair (Ur Nothing) rb
+        1# -> (Ur Nothing, rb)
         _ ->
             let back# = addMod# head# (len# -# 1#) cap#
              in runRW# $ \s ->
                     case readArray# marr# back# s of
-                        (# _, val #) -> LPair (Ur (Just val)) rb
+                        (# _, val #) -> (Ur (Just val), rb)
 {-# INLINE peekBackRingUnrestricted #-}
 
 -- | Read logical element @k@ (@0 <= k < len@) in O(1) without modifying the ring buffer.
-indexRing :: Int -> RingBuffer cap a %1 -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+indexRing :: Int -> RingBuffer cap a %1 -> (Ur (Maybe a), RingBuffer cap a)
 indexRing k = unsafeCoerce (indexRingUnrestricted k)
 {-# INLINE indexRing #-}
 
-indexRingUnrestricted :: Int -> RingBuffer cap a -> LPair (Ur (Maybe a)) (RingBuffer cap a)
+indexRingUnrestricted :: Int -> RingBuffer cap a -> (Ur (Maybe a), RingBuffer cap a)
 indexRingUnrestricted (I# k#) rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
     case k# >=# 0# of
         1# -> case k# <# len# of
@@ -294,9 +294,9 @@ indexRingUnrestricted (I# k#) rb@(UnsafeMkRingBuffer cap# head# len# marr#) =
                 let slot# = addMod# head# k# cap#
                  in runRW# $ \s ->
                         case readArray# marr# slot# s of
-                            (# _, val #) -> LPair (Ur (Just val)) rb
-            _ -> LPair (Ur Nothing) rb
-        _ -> LPair (Ur Nothing) rb
+                            (# _, val #) -> (Ur (Just val), rb)
+            _ -> (Ur Nothing, rb)
+        _ -> (Ur Nothing, rb)
 {-# INLINE indexRingUnrestricted #-}
 
 clearRingLoop# ::

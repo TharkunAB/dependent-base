@@ -50,7 +50,7 @@ import Data.Array.Dependent.Internal (
     writeMArrayIx,
  )
 import Data.Fin.Dependent (Fin)
-import Data.Linear.Dependent (LPair, Ur)
+import Data.Linear.Dependent (Ur)
 import Data.Nat.Dependent (Nat)
 import GHC.Exts (Int#, (+#), (<#))
 import Prelude (Int)
@@ -75,17 +75,17 @@ thaw = thawArray
 {-# INLINE thaw #-}
 
 -- | Query the length of a linear mutable array in O(1).
-size :: forall {n :: Nat} {a}. MArray n a %1 -> LPair (Ur Int) (MArray n a)
+size :: forall {n :: Nat} {a}. MArray n a %1 -> (Ur Int, MArray n a)
 size = sizeMArray
 {-# INLINE size #-}
 
 -- | Read slot @i :: Fin n@ with zero runtime bounds checks.
-read :: forall {n :: Nat} {a}. Fin n -> MArray n a %1 -> LPair (Ur a) (MArray n a)
+read :: forall {n :: Nat} {a}. Fin n -> MArray n a %1 -> (Ur a, MArray n a)
 read = readMArray
 {-# INLINE read #-}
 
 -- | Read slot @i :: Ix n@ with zero runtime bounds checks.
-readIx :: forall {n :: Nat} {a}. Ix n -> MArray n a %1 -> LPair (Ur a) (MArray n a)
+readIx :: forall {n :: Nat} {a}. Ix n -> MArray n a %1 -> (Ur a, MArray n a)
 readIx = readMArrayIx
 {-# INLINE readIx #-}
 

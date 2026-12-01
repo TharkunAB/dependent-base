@@ -38,7 +38,7 @@ import Data.BitSet.Dependent qualified as BS
 import Data.ByteSlice.Dependent qualified as Bytes
 import Data.DisjointSet.Dependent qualified as DS
 import Data.Fin.Dependent (Fin (..))
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Matrix.Dependent qualified as M
 import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.RingBuffer.Dependent qualified as RB
@@ -65,7 +65,7 @@ buildByLinearSwap =
                 m3 = MA.write (FS (FS FZ)) 30 m2
                 m4 = MA.write (FS (FS (FS FZ))) 40 m3
              in case MA.read (FS FZ) m4 of
-                    LPair (Ur v1) m5 ->
+                    (Ur v1, m5) ->
                         let m6 = MA.write (FS FZ) (v1 + 5) m5
                             m7 = MA.swap FZ (FS (FS (FS FZ))) m6
                          in MA.freeze m7
@@ -83,7 +83,7 @@ buildIntByLinearSwap =
                 m3 = IA.writeMIntArray (FS (FS FZ)) 30 m2
                 m4 = IA.writeMIntArray (FS (FS (FS FZ))) 40 m3
              in case IA.readMIntArray (FS FZ) m4 of
-                    LPair (Ur v1) m5 ->
+                    (Ur v1, m5) ->
                         let m6 = IA.writeMIntArray (FS FZ) (v1 + 5) m5
                             m7 = IA.swapMIntArray FZ (FS (FS (FS FZ))) m6
                          in IA.freezeIntArray m7
@@ -177,7 +177,7 @@ main = do
                 a0
                 ( \m0 ->
                     case MA.size m0 of
-                        LPair (Ur sz) m1 ->
+                        (Ur sz, m1) ->
                             let m2 = MA.modifyIx (MA.finToIx (FS (FS FZ))) (+ sz) m1
                              in MA.freeze m2
                 )
@@ -231,7 +231,7 @@ main = do
                 ia0
                 ( \m0 ->
                     case IA.sizeMIntArray m0 of
-                        LPair (Ur sz) m1 ->
+                        (Ur sz, m1) ->
                             let m2 = IA.modifyMIntArrayIx (IA.finToIx (FS (FS FZ))) (+ sz) m1
                              in IA.freezeIntArray m2
                 )
@@ -346,7 +346,7 @@ main = do
                 ( \m0 ->
                     let m1 = BS.toggleMBitIx i63 (BS.setMBitIx i127 m0)
                      in case BS.readMBitIx i63 m1 of
-                            LPair (Ur b63) m2 ->
+                            (Ur b63, m2) ->
                                 case b63 of
                                     False -> BS.freezeMBitSet (BS.clearMBitIx i0 m2)
                                     True -> BS.freezeMBitSet m2
@@ -362,29 +362,29 @@ main = do
                 (LESucc LEZero)
                 ( \r0 ->
                     case RB.capacityRing r0 of
-                        LPair (Ur capVal) r1 ->
+                        (Ur capVal, r1) ->
                             case RB.isEmptyRing r1 of
-                                LPair (Ur empty0) r2 ->
+                                (Ur empty0, r2) ->
                                     case RB.pushBackRing (10 :: Int) r2 of
-                                        LPair (Ur _) r3 ->
+                                        (Ur _, r3) ->
                                             case RB.pushBackRing 20 r3 of
-                                                LPair (Ur _) r4 ->
+                                                (Ur _, r4) ->
                                                     case RB.pushBackRing 30 r4 of
-                                                        LPair (Ur _) r5 ->
+                                                        (Ur _, r5) ->
                                                             case RB.isFullRing r5 of
-                                                                LPair (Ur full1) r6 ->
+                                                                (Ur full1, r6) ->
                                                                     case RB.pushBackRing 40 r6 of
-                                                                        LPair (Ur rej) r7 ->
+                                                                        (Ur rej, r7) ->
                                                                             case RB.pushOverwriteRing 40 r7 of
-                                                                                LPair (Ur evict1) r8 ->
+                                                                                (Ur evict1, r8) ->
                                                                                     case RB.popFrontRing r8 of
-                                                                                        LPair (Ur pFront) r9 ->
+                                                                                        (Ur pFront, r9) ->
                                                                                             case RB.pushFrontRing 15 r9 of
-                                                                                                LPair (Ur _) r10 ->
+                                                                                                (Ur _, r10) ->
                                                                                                     case RB.peekBackRing r10 of
-                                                                                                        LPair (Ur pkBack) r11 ->
+                                                                                                        (Ur pkBack, r11) ->
                                                                                                             case RB.indexRing 1 r11 of
-                                                                                                                LPair (Ur idx1) r12 ->
+                                                                                                                (Ur idx1, r12) ->
                                                                                                                     case RB.toListRing r12 of
                                                                                                                         Ur xs -> Ur (capVal, empty0, full1, rej, evict1, pFront, pkBack, idx1, xs)
                 )
@@ -398,16 +398,16 @@ main = do
                 (LESucc LEZero)
                 ( \r0 ->
                     case RB.pushBackRing (1 :: Int) r0 of
-                        LPair (Ur _) r1 ->
+                        (Ur _, r1) ->
                             case RB.pushBackRing 2 r1 of
-                                LPair (Ur _) r2 ->
+                                (Ur _, r2) ->
                                     let r3 = RB.clearRing r2
                                      in case RB.popBackRing r3 of
-                                            LPair (Ur emptyPop) r4 ->
+                                            (Ur emptyPop, r4) ->
                                                 case RB.pushFrontRing 99 r4 of
-                                                    LPair (Ur _) r5 ->
+                                                    (Ur _, r5) ->
                                                         case RB.lengthRing r5 of
-                                                            LPair (Ur lenAfter) r6 ->
+                                                            (Ur lenAfter, r6) ->
                                                                 case RB.toListRing r6 of
                                                                     Ur xs -> Ur (emptyPop, lenAfter, xs)
                 )
@@ -427,23 +427,23 @@ main = do
                         e4 = FS (FS (FS (FS FZ)))
                         e5 = FS (FS (FS (FS (FS FZ))))
                      in case DS.numComponents d0 of
-                            LPair (Ur c0) d1 ->
+                            (Ur c0, d1) ->
                                 case DS.unionFin e0 e1 d1 of
-                                    LPair (Ur m01) d2 ->
+                                    (Ur m01, d2) ->
                                         case DS.unionFin e1 e2 d2 of
-                                            LPair (Ur m12) d3 ->
+                                            (Ur m12, d3) ->
                                                 case DS.unionFin e0 e2 d3 of
-                                                    LPair (Ur dup02) d4 ->
+                                                    (Ur dup02, d4) ->
                                                         case DS.unionFin e3 e4 d4 of
-                                                            LPair (Ur _) d5 ->
+                                                            (Ur _, d5) ->
                                                                 case DS.sameSetFin e0 e2 d5 of
-                                                                    LPair (Ur same02) d6 ->
+                                                                    (Ur same02, d6) ->
                                                                         case DS.sameSetFin e2 e3 d6 of
-                                                                            LPair (Ur same23) d7 ->
+                                                                            (Ur same23, d7) ->
                                                                                 case DS.numComponents d7 of
-                                                                                    LPair (Ur cEnd) d8 ->
+                                                                                    (Ur cEnd, d8) ->
                                                                                         case DS.unionFin e5 e5 d8 of
-                                                                                            LPair (Ur _) d9 ->
+                                                                                            (Ur _, d9) ->
                                                                                                 case DS.freezeComponents d9 of
                                                                                                     Ur roots -> Ur (c0, m01, m12, dup02, same02, same23, cEnd, IA.toListIntArray roots)
                 )

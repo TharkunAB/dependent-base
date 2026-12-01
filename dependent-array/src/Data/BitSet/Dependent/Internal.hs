@@ -52,7 +52,7 @@ module Data.BitSet.Dependent.Internal (
 
 import Data.Array.Dependent.Internal (Ix (..), finToIx, ltToIx, natToInt#)
 import Data.Fin.Dependent (Fin)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (LTNat, Nat)
 import Foreign.Storable (sizeOf)
 import GHC.Exts (
@@ -440,11 +440,11 @@ freezeMBitSetUnrestricted (UnsafeMkMBitSet n# mba#) =
 {-# INLINE freezeMBitSetUnrestricted #-}
 
 -- | Read one bit from a linear mutable bitset at a verified machine-word index.
-readMBitIx :: Ix n -> MBitSet n %1 -> LPair (Ur Bool) (MBitSet n)
+readMBitIx :: Ix n -> MBitSet n %1 -> (Ur Bool, MBitSet n)
 readMBitIx i = unsafeCoerce (readMBitIxUnrestricted i)
 {-# INLINE readMBitIx #-}
 
-readMBitIxUnrestricted :: Ix n -> MBitSet n -> LPair (Ur Bool) (MBitSet n)
+readMBitIxUnrestricted :: Ix n -> MBitSet n -> (Ur Bool, MBitSet n)
 readMBitIxUnrestricted (UnsafeMkIx i#) (UnsafeMkMBitSet n# mba#) =
     let w# = quotInt# i# (wordBits# ())
         b# = remInt# i# (wordBits# ())
@@ -454,11 +454,11 @@ readMBitIxUnrestricted (UnsafeMkIx i#) (UnsafeMkMBitSet n# mba#) =
                     let bitVal = case neWord# (and# word# (bitMask# b#)) 0## of
                             1# -> True
                             _ -> False
-                     in LPair (Ur bitVal) (UnsafeMkMBitSet n# mba#)
+                     in (Ur bitVal, UnsafeMkMBitSet n# mba#)
 {-# INLINE readMBitIxUnrestricted #-}
 
 -- | Read one bit from a linear mutable bitset at a 'Fin' position.
-readMBit :: Fin n -> MBitSet n %1 -> LPair (Ur Bool) (MBitSet n)
+readMBit :: Fin n -> MBitSet n %1 -> (Ur Bool, MBitSet n)
 readMBit i = readMBitIx (finToIx i)
 {-# INLINE readMBit #-}
 

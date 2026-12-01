@@ -1,0 +1,46 @@
+cabal-version: 3.0
+name: dependent-linear
+version: 0.1.0.0
+synopsis: Linear-base bridge, length-indexed linear vectors, and typestate protocols for Dependent Haskell
+description:
+  Dependent-type bridge for @linear-base@: re-exports @linear-base@'s 'Ur',
+  'Consumable', 'Dupable', 'Movable', and linear tuple combinators, supplies
+  @linear-base@ instances for @dependent-base@ types ('Nat', 'Fin', 'LE',
+  '(:~:)', 'Vec'), and adds Peano-indexed linear vectors ('LVec') and indexed
+  linear typestate protocols ('LTrans', 'Budget', 'LinearChannel').
+
+homepage: https://github.com/TharkunAB/dependent-libraries
+bug-reports: https://github.com/TharkunAB/dependent-libraries/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Data Structures, Dependent Types, Linear Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Control.Linear.Protocol.Dependent
+    Data.Linear.Dependent
+    Data.Vec.Linear.Dependent
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    linear-base >=0.8 && <0.9,
+
+test-suite dependent-linear-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-linear,
+    linear-base >=0.8 && <0.9,

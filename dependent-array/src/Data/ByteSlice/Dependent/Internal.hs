@@ -54,7 +54,7 @@ module Data.ByteSlice.Dependent.Internal (
 
 import Data.Array.Dependent.Internal (Ix (..), finToIx, ltToIx, natToInt#)
 import Data.Fin.Dependent (Fin)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (LE, LTNat, Nat (..), plus)
 import Data.Sigma.Dependent (Sigma (Pair))
 import GHC.Exts (
@@ -392,15 +392,15 @@ thawByteSlice (UnsafeMkByteSlice off# len# ba#) k =
 {-# INLINE thawByteSlice #-}
 
 -- | Read one byte from a linear mutable byte buffer without bounds checks.
-readMWord8Ix :: Ix n -> MByteBuffer n %1 -> LPair (Ur Word8) (MByteBuffer n)
+readMWord8Ix :: Ix n -> MByteBuffer n %1 -> (Ur Word8, MByteBuffer n)
 readMWord8Ix i = unsafeCoerce (readMWord8IxUnrestricted i)
 {-# INLINE readMWord8Ix #-}
 
-readMWord8IxUnrestricted :: Ix n -> MByteBuffer n -> LPair (Ur Word8) (MByteBuffer n)
+readMWord8IxUnrestricted :: Ix n -> MByteBuffer n -> (Ur Word8, MByteBuffer n)
 readMWord8IxUnrestricted (UnsafeMkIx i#) buf@(UnsafeMkMByteBuffer _ mba#) =
     runRW# $ \s ->
         case readWord8Array# mba# i# s of
-            (# _, b# #) -> LPair (Ur (W8# b#)) buf
+            (# _, b# #) -> (Ur (W8# b#), buf)
 {-# INLINE readMWord8IxUnrestricted #-}
 
 -- | Write one byte into a linear mutable byte buffer without bounds checks.

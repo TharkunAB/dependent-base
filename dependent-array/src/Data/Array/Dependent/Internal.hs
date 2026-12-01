@@ -49,7 +49,7 @@ module Data.Array.Dependent.Internal (
 
 import Data.Fin.Dependent (Fin (..))
 import Data.Kind (Type)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (LE, LTNat, Nat (..), plus)
 import GHC.Exts (
     Array#,
@@ -284,22 +284,22 @@ thawArray (UnsafeMkArray arr#) k =
 {-# INLINE thawArray #-}
 
 -- | Read the length of a linear mutable array in O(1) while returning its handle.
-sizeMArray :: forall {n :: Nat} {a}. MArray n a %1 -> LPair (Ur Int) (MArray n a)
+sizeMArray :: forall {n :: Nat} {a}. MArray n a %1 -> (Ur Int, MArray n a)
 sizeMArray (UnsafeMkMArray marr#) =
-    LPair (Ur (I# (sizeofMutableArray# marr#))) (UnsafeMkMArray marr#)
+    (Ur (I# (sizeofMutableArray# marr#)), UnsafeMkMArray marr#)
 {-# INLINE sizeMArray #-}
 
 -- | Read slot @i@ of a linear mutable array with zero bounds checks.
-readMArrayIx :: forall {n :: Nat} {a}. Ix n -> MArray n a %1 -> LPair (Ur a) (MArray n a)
+readMArrayIx :: forall {n :: Nat} {a}. Ix n -> MArray n a %1 -> (Ur a, MArray n a)
 readMArrayIx (UnsafeMkIx i#) (UnsafeMkMArray marr#) =
     unsafeRunRWLinear
         ( \s -> case readArray# marr# i# s of
-            (# _, x #) -> LPair (Ur x) (UnsafeMkMArray marr#)
+            (# _, x #) -> (Ur x, UnsafeMkMArray marr#)
         )
 {-# INLINE readMArrayIx #-}
 
 -- | Read slot @i :: Fin n@ of a linear mutable array with zero bounds checks.
-readMArray :: forall {n :: Nat} {a}. Fin n -> MArray n a %1 -> LPair (Ur a) (MArray n a)
+readMArray :: forall {n :: Nat} {a}. Fin n -> MArray n a %1 -> (Ur a, MArray n a)
 readMArray i marr = readMArrayIx (finToIx i) marr
 {-# INLINE readMArray #-}
 
@@ -321,16 +321,16 @@ writeMArray i x marr = writeMArrayIx (finToIx i) x marr
 modifyMArrayIx :: forall {n :: Nat} {a}. Ix n -> (a -> a) -> MArray n a %1 -> MArray n a
 modifyMArrayIx i f marr =
     case readMArrayIx i marr of
-        LPair (Ur x) marr' -> writeMArrayIx i (f x) marr'
+        (Ur x, marr') -> writeMArrayIx i (f x) marr'
 {-# INLINE modifyMArrayIx #-}
 
 -- | Swap slots @i@ and @j@ in place inside a linear mutable array with zero bounds checks.
 swapMArrayIx :: forall {n :: Nat} {a}. Ix n -> Ix n -> MArray n a %1 -> MArray n a
 swapMArrayIx i j marr =
     case readMArrayIx i marr of
-        LPair (Ur xi) marr1 ->
+        (Ur xi, marr1) ->
             case readMArrayIx j marr1 of
-                LPair (Ur xj) marr2 ->
+                (Ur xj, marr2) ->
                     writeMArrayIx j xi (writeMArrayIx i xj marr2)
 {-# INLINE swapMArrayIx #-}
 

@@ -26,7 +26,6 @@ library
     Data.BitSet.Dependent
     Data.ByteSlice.Dependent
     Data.DisjointSet.Dependent
-    Data.Linear.Dependent
     Data.Matrix.Dependent
     Data.RingBuffer.Dependent
 
@@ -45,6 +44,7 @@ library
   build-depends:
     base >=4.23 && <5,
     dependent-base >=0.1 && <0.2,
+    dependent-linear >=0.1 && <0.2,
     dependent-math >=0.1 && <0.2,
 
 test-suite dependent-array-laws
@@ -57,4 +57,5 @@ test-suite dependent-array-laws
     base >=4.23 && <5,
     dependent-array,
     dependent-base >=0.1 && <0.2,
+    dependent-linear >=0.1 && <0.2,
     dependent-math >=0.1 && <0.2,

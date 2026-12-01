@@ -51,7 +51,7 @@ module Data.Array.Int.Dependent.Internal (
 
 import Data.Array.Dependent.Internal (Ix (..), finToIx, ltToIx, natToInt#)
 import Data.Fin.Dependent (Fin)
-import Data.Linear.Dependent (LPair (..), Ur (..))
+import Data.Linear.Dependent (Ur (..))
 import Data.Nat.Dependent (LE, LTNat, Nat, plus)
 import Foreign.Storable (sizeOf)
 import GHC.Exts (
@@ -233,25 +233,25 @@ thawIntArray (UnsafeMkIntArray ba#) k =
 {-# INLINE thawIntArray #-}
 
 -- | Query the length of a linear mutable unboxed 'Int' array in O(1).
-sizeMIntArray :: forall {n :: Nat}. MIntArray n %1 -> LPair (Ur Int) (MIntArray n)
+sizeMIntArray :: forall {n :: Nat}. MIntArray n %1 -> (Ur Int, MIntArray n)
 sizeMIntArray (UnsafeMkMIntArray mba#) =
     unsafeRunRWLinear
         ( \s -> case getSizeofMutableByteArray# mba# s of
-            (# _, bytes# #) -> LPair (Ur (I# (bytesToInts# bytes#))) (UnsafeMkMIntArray mba#)
+            (# _, bytes# #) -> (Ur (I# (bytesToInts# bytes#)), UnsafeMkMIntArray mba#)
         )
 {-# INLINE sizeMIntArray #-}
 
 -- | Read slot @i :: Ix n@ of a linear mutable 'MIntArray' with zero bounds checks.
-readMIntArrayIx :: forall {n :: Nat}. Ix n -> MIntArray n %1 -> LPair (Ur Int) (MIntArray n)
+readMIntArrayIx :: forall {n :: Nat}. Ix n -> MIntArray n %1 -> (Ur Int, MIntArray n)
 readMIntArrayIx (UnsafeMkIx i#) (UnsafeMkMIntArray mba#) =
     unsafeRunRWLinear
         ( \s -> case readIntArray# mba# i# s of
-            (# _, x# #) -> LPair (Ur (I# x#)) (UnsafeMkMIntArray mba#)
+            (# _, x# #) -> (Ur (I# x#), UnsafeMkMIntArray mba#)
         )
 {-# INLINE readMIntArrayIx #-}
 
 -- | Read slot @i :: Fin n@ of a linear mutable 'MIntArray' with zero bounds checks.
-readMIntArray :: forall {n :: Nat}. Fin n -> MIntArray n %1 -> LPair (Ur Int) (MIntArray n)
+readMIntArray :: forall {n :: Nat}. Fin n -> MIntArray n %1 -> (Ur Int, MIntArray n)
 readMIntArray i marr = readMIntArrayIx (finToIx i) marr
 {-# INLINE readMIntArray #-}
 
@@ -273,16 +273,16 @@ writeMIntArray i x marr = writeMIntArrayIx (finToIx i) x marr
 modifyMIntArrayIx :: forall {n :: Nat}. Ix n -> (Int -> Int) -> MIntArray n %1 -> MIntArray n
 modifyMIntArrayIx i f marr =
     case readMIntArrayIx i marr of
-        LPair (Ur x) marr' -> writeMIntArrayIx i (f x) marr'
+        (Ur x, marr') -> writeMIntArrayIx i (f x) marr'
 {-# INLINE modifyMIntArrayIx #-}
 
 -- | Swap slots @i@ and @j@ in place inside a linear mutable 'MIntArray' with zero bounds checks.
 swapMIntArrayIx :: forall {n :: Nat}. Ix n -> Ix n -> MIntArray n %1 -> MIntArray n
 swapMIntArrayIx i j marr =
     case readMIntArrayIx i marr of
-        LPair (Ur xi) marr1 ->
+        (Ur xi, marr1) ->
             case readMIntArrayIx j marr1 of
-                LPair (Ur xj) marr2 ->
+                (Ur xj, marr2) ->
                     writeMIntArrayIx j xi (writeMIntArrayIx i xj marr2)
 {-# INLINE swapMIntArrayIx #-}
 
