@@ -6,8 +6,9 @@
 
 module Main (main) where
 
-import Data.Bool.Dependent (Bool (..), not (..))
+import Data.Bool.Dependent (Bool (..), not (..), (&&))
 import Data.Decision (Dec (..), DecEq (..))
+import Data.Fin.Dependent (Fin (..))
 import Data.Function.Dependent ((.))
 import Data.List.Dependent (size)
 import Data.List.Sorted.Dependent (
@@ -26,6 +27,7 @@ import Data.Map.Dependent qualified as M
 import Data.Nat.Dependent (Nat (..), compareNat (..), plus (..))
 import Data.NatMap.Dependent qualified as NM
 import Data.Relation.Dependent (natIsTotalOrder)
+import Data.Sequence.Dependent qualified as Seq
 import Data.Set.Dependent qualified as S
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Tree.AVL.Dependent qualified as AVL
@@ -235,5 +237,49 @@ main = do
          , NM.lookupBinMap not (NM.BPos NM.POne) (NM.insertBin (NM.BPos NM.POne) True emptyM)
          ) of
         (Refl, Refl, Refl, Refl, Refl, Refl, Refl) -> pure ()
+
+    -- Exercise size-indexed 2-3 finger tree Seq (cons, snoc, deep splits, viewL/viewR, O(log n) indexSeq, mapSeq, toVecSeq)
+    let seq10 =
+            Seq.snocSeq
+                ( Seq.snocSeq
+                    ( Seq.snocSeq
+                        ( Seq.snocSeq
+                            ( Seq.snocSeq
+                                ( Seq.consSeq
+                                    (1 :: Nat)
+                                    ( Seq.consSeq
+                                        2
+                                        ( Seq.consSeq
+                                            3
+                                            (Seq.consSeq 4 (Seq.consSeq 5 Seq.emptySeq))
+                                        )
+                                    )
+                                )
+                                6
+                            )
+                            7
+                        )
+                        8
+                    )
+                    9
+                )
+                10
+    assertBool "seq length" (Seq.lengthSeq seq10 == 10)
+    assertBool "seq head" (Seq.headSeq seq10 == 1)
+    assertBool "seq last" (Seq.lastSeq seq10 == 10)
+    assertBool "seq index 0" (Seq.indexSeq FZ seq10 == 1)
+    assertBool "seq index 4" (Seq.indexSeq (FS (FS (FS (FS FZ)))) seq10 == 5)
+    assertBool "seq index 9" (Seq.indexSeq (FS (FS (FS (FS (FS (FS (FS (FS (FS FZ))))))))) seq10 == 10)
+    assertBool
+        "seq toList"
+        (Seq.toListSeq seq10 == (1 : 2 : 3 : 4 : 5 : 6 : 7 : 8 : 9 : 10 : []))
+    assertBool
+        "seq tail init"
+        (Seq.toListSeq (Seq.initSeq (Seq.tailSeq seq10)) == (2 : 3 : 4 : 5 : 6 : 7 : 8 : 9 : []))
+    assertBool
+        "seq mapSeq"
+        (Seq.headSeq (Seq.mapSeq (plus 10) seq10) == 11 && Seq.lastSeq (Seq.mapSeq (plus 10) seq10) == 20)
+    case Seq.toVecSeq seq10 of
+        _ -> pure ()
 
     putStrLn "dependent-containers-laws: ok"

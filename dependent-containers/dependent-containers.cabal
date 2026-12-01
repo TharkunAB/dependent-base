@@ -23,6 +23,7 @@ library
     Data.List.Sorted.Dependent
     Data.Map.Dependent
     Data.NatMap.Dependent
+    Data.Sequence.Dependent
     Data.Set.Dependent
     Data.Tree.AVL.Dependent
     Data.Tree.BST.Dependent
