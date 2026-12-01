@@ -1,3 +1,4 @@
+{-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
@@ -41,12 +42,17 @@ module Data.Array.Int.Dependent.Internal (
     mapIntArrayPrim,
     zipWithIntArrayPrim,
     reverseIntArrayPrim,
+    appendIntArray,
+    sliceIntArray,
+    takeIntArray,
+    dropIntArray,
+    splitAtIntArray,
 ) where
 
 import Data.Array.Dependent.Internal (Ix (..), finToIx, ltToIx, natToInt#)
 import Data.Fin.Dependent (Fin)
 import Data.Linear.Dependent (LPair (..), Ur (..))
-import Data.Nat.Dependent (LTNat, Nat)
+import Data.Nat.Dependent (LE, LTNat, Nat, plus)
 import Foreign.Storable (sizeOf)
 import GHC.Exts (
     ByteArray#,
@@ -355,3 +361,70 @@ reverseIntArrayPrim (UnsafeMkIntArray ba#) =
                                     (# _, ba'# #) -> UnsafeMkIntArray ba'#
                      in go 0# s1
             )
+
+{- | Concatenate two length-indexed unboxed 'IntArray's via bulk
+'copyByteArray#' and zero-copy 'unsafeFreezeByteArray#' with zero runtime
+bounds checks.
+-}
+appendIntArray :: forall {m :: Nat} {n :: Nat}. IntArray m -> IntArray n -> IntArray (plus m n)
+appendIntArray (UnsafeMkIntArray ba1#) (UnsafeMkIntArray ba2#) =
+    let !bytes1# = sizeofByteArray# ba1#
+        !bytes2# = sizeofByteArray# ba2#
+     in runRW#
+            ( \s0 -> case newByteArray# (bytes1# +# bytes2#) s0 of
+                (# s1, dst# #) -> case copyByteArray# ba1# 0# dst# 0# bytes1# s1 of
+                    s2 -> case copyByteArray# ba2# 0# dst# bytes1# bytes2# s2 of
+                        s3 -> case unsafeFreezeByteArray# dst# s3 of
+                            (# _, res# #) -> UnsafeMkIntArray res#
+            )
+{-# INLINE appendIntArray #-}
+
+-- | Bulk byte-slice helper copying @lenBytes#@ starting at @offBytes#@ into a fresh 'ByteArray#'.
+cloneByteSlice# :: ByteArray# -> Int# -> Int# -> ByteArray#
+cloneByteSlice# src# offBytes# lenBytes# =
+    runRW#
+        ( \s0 -> case newByteArray# lenBytes# s0 of
+            (# s1, dst# #) -> case copyByteArray# src# offBytes# dst# 0# lenBytes# s1 of
+                s2 -> case unsafeFreezeByteArray# dst# s2 of
+                    (# _, res# #) -> res#
+        )
+{-# INLINE cloneByteSlice# #-}
+
+{- | Extract a verified unboxed slice of length @len@ starting at offset @off@
+via bulk 'copyByteArray#' and zero-copy 'unsafeFreezeByteArray#' with zero
+runtime bounds checks.
+-}
+sliceIntArray ::
+    forall {n :: Nat}.
+    foreach (off :: Nat) ->
+    foreach (len :: Nat) ->
+    LE (plus off len) n ->
+    IntArray n ->
+    IntArray len
+sliceIntArray off len _ (UnsafeMkIntArray src#) =
+    UnsafeMkIntArray (cloneByteSlice# src# (intBytes# (natToInt# off)) (intBytes# (natToInt# len)))
+{-# INLINE sliceIntArray #-}
+
+-- | Take the first @m@ elements of an @IntArray (plus m n)@ via bulk 'copyByteArray#'.
+takeIntArray :: forall {n :: Nat}. foreach (m :: Nat) -> IntArray (plus m n) -> IntArray m
+takeIntArray m (UnsafeMkIntArray src#) =
+    UnsafeMkIntArray (cloneByteSlice# src# 0# (intBytes# (natToInt# m)))
+{-# INLINE takeIntArray #-}
+
+-- | Drop the first @m@ elements of an @IntArray (plus m n)@ via bulk 'copyByteArray#'.
+dropIntArray :: forall {n :: Nat}. foreach (m :: Nat) -> IntArray (plus m n) -> IntArray n
+dropIntArray m (UnsafeMkIntArray src#) =
+    let !offBytes# = intBytes# (natToInt# m)
+        !remBytes# = sizeofByteArray# src# -# offBytes#
+     in UnsafeMkIntArray (cloneByteSlice# src# offBytes# remBytes#)
+{-# INLINE dropIntArray #-}
+
+-- | Split an @IntArray (plus m n)@ at offset @m@ into two bulk-copied unboxed slices.
+splitAtIntArray :: forall {n :: Nat}. foreach (m :: Nat) -> IntArray (plus m n) -> (IntArray m, IntArray n)
+splitAtIntArray m (UnsafeMkIntArray src#) =
+    let !offBytes# = intBytes# (natToInt# m)
+        !remBytes# = sizeofByteArray# src# -# offBytes#
+     in ( UnsafeMkIntArray (cloneByteSlice# src# 0# offBytes#)
+        , UnsafeMkIntArray (cloneByteSlice# src# offBytes# remBytes#)
+        )
+{-# INLINE splitAtIntArray #-}

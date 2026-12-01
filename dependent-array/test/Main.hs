@@ -9,6 +9,8 @@ module Main (main) where
 
 import Data.Array.Dependent (
     Array,
+    appendArray,
+    dropArray,
     foldlArray,
     fromVecArray,
     indexArray,
@@ -20,8 +22,11 @@ import Data.Array.Dependent (
     mkIx,
     replicateArray,
     reverseArray,
+    sliceArray,
+    splitAtArray,
     tabulateArray,
     tabulateIxArray,
+    takeArray,
     toListArray,
     toVecArray,
     updateArray,
@@ -31,7 +36,7 @@ import Data.Array.Int.Dependent qualified as IA
 import Data.Array.Mutable.Linear.Dependent qualified as MA
 import Data.Fin.Dependent (Fin (..))
 import Data.Linear.Dependent (LPair (..), Ur (..))
-import Data.Nat.Dependent (LE (..), Nat (..))
+import Data.Nat.Dependent (LE (..), Nat (..), plus (..))
 import Data.Vec.Dependent (Vec (..))
 import Prelude
 
@@ -82,6 +87,22 @@ swapIntInPlaceAndFreeze :: forall {n :: Nat}. IA.Ix n -> IA.Ix n -> IA.IntArray 
 swapIntInPlaceAndFreeze i j arr =
     IA.thawIntArray arr (\marr -> IA.freezeIntArray (IA.swapMIntArrayIx i j marr))
 {-# NOINLINE swapIntInPlaceAndFreeze #-}
+
+-- | Concatenate two IntArrays via bulk copyByteArray# + zero-copy freeze.
+appendIntBench :: forall {m :: Nat} {n :: Nat}. IA.IntArray m -> IA.IntArray n -> IA.IntArray (plus m n)
+appendIntBench = IA.appendIntArray
+{-# NOINLINE appendIntBench #-}
+
+-- | Extract a verified slice of an IntArray via bulk copyByteArray# + zero-copy freeze.
+sliceIntBench ::
+    forall {n :: Nat}.
+    foreach (off :: Nat) ->
+    foreach (len :: Nat) ->
+    LE (plus off len) n ->
+    IA.IntArray n ->
+    IA.IntArray len
+sliceIntBench = IA.sliceIntArray
+{-# NOINLINE sliceIntBench #-}
 
 main :: IO ()
 main = do
@@ -208,5 +229,27 @@ main = do
                              in IA.freezeIntArray m2
                 )
     assertBool "thawIntArray + size + modify + freeze" (IA.toListIntArray iaMod == [40, 25, 34, 10])
+
+    -- Length-indexed appendArray, sliceArray, takeArray, dropArray, splitAtArray
+    let aCat = appendArray a0 tab
+    assertBool "appendArray length" (lengthArray aCat == 8)
+    assertBool "appendArray toList" (toListArray aCat == [40, 25, 30, 10, 0, 3, 6, 9])
+    let aSl = sliceArray (Succ (Succ Zero)) (Succ (Succ (Succ Zero))) (LESucc (LESucc (LESucc (LESucc (LESucc LEZero))))) aCat
+    assertBool "sliceArray toList" (toListArray aSl == [30, 10, 0])
+    assertBool "takeArray" (toListArray (takeArray (Succ (Succ (Succ Zero))) aCat) == [40, 25, 30])
+    assertBool "dropArray" (toListArray (dropArray (Succ (Succ (Succ Zero))) aCat) == [10, 0, 3, 6, 9])
+    case splitAtArray (Succ (Succ (Succ (Succ Zero)))) aCat of
+        (aL, aR) -> assertBool "splitAtArray round-trip" (toListArray aL == toListArray a0 && toListArray aR == toListArray tab)
+
+    -- Length-indexed appendIntArray, sliceIntArray, takeIntArray, dropIntArray, splitAtIntArray
+    let iaCat = appendIntBench ia0 iaTab
+    assertBool "appendIntArray length" (IA.lengthIntArray iaCat == 8)
+    assertBool "appendIntArray toList" (IA.toListIntArray iaCat == [40, 25, 30, 10, 0, 3, 6, 9])
+    let iaSl = sliceIntBench (Succ (Succ Zero)) (Succ (Succ (Succ Zero))) (LESucc (LESucc (LESucc (LESucc (LESucc LEZero))))) iaCat
+    assertBool "sliceIntArray toList" (IA.toListIntArray iaSl == [30, 10, 0])
+    assertBool "takeIntArray" (IA.toListIntArray (IA.takeIntArray (Succ (Succ (Succ Zero))) iaCat) == [40, 25, 30])
+    assertBool "dropIntArray" (IA.toListIntArray (IA.dropIntArray (Succ (Succ (Succ Zero))) iaCat) == [10, 0, 3, 6, 9])
+    case IA.splitAtIntArray (Succ (Succ (Succ (Succ Zero)))) iaCat of
+        (iaL, iaR) -> assertBool "splitAtIntArray round-trip" (IA.toListIntArray iaL == IA.toListIntArray ia0 && IA.toListIntArray iaR == IA.toListIntArray iaTab)
 
     putStrLn "dependent-array-laws: ok"

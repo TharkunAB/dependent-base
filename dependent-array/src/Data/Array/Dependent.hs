@@ -31,11 +31,16 @@ module Data.Array.Dependent (
     toListArray,
     toVecArray,
 
-    -- * Length-preserving transformations
+    -- * Length-preserving and length-indexed transformations
     mapArray,
     zipWithArray,
     reverseArray,
     updateArray,
+    appendArray,
+    sliceArray,
+    takeArray,
+    dropArray,
+    splitAtArray,
 ) where
 
 import Data.Array.Dependent.Internal (
@@ -43,6 +48,8 @@ import Data.Array.Dependent.Internal (
     Ix (..),
     MArray (..),
     allocMArray,
+    appendArray,
+    dropArray,
     finToIx,
     foldlArray,
     freezeMArray,
@@ -53,6 +60,9 @@ import Data.Array.Dependent.Internal (
     lengthArray,
     ltToIx,
     mkIx,
+    sliceArray,
+    splitAtArray,
+    takeArray,
     thawArray,
     toListArray,
     writeMArrayIx,

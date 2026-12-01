@@ -1,3 +1,4 @@
+{-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
@@ -27,6 +28,11 @@ module Data.Array.Dependent.Internal (
     indexArrayAt,
     foldlArray,
     toListArray,
+    appendArray,
+    sliceArray,
+    takeArray,
+    dropArray,
+    splitAtArray,
 
     -- * Linear mutable array primitives
     allocMArray,
@@ -44,7 +50,7 @@ module Data.Array.Dependent.Internal (
 import Data.Fin.Dependent (Fin (..))
 import Data.Kind (Type)
 import Data.Linear.Dependent (LPair (..), Ur (..))
-import Data.Nat.Dependent (LTNat, Nat (..))
+import Data.Nat.Dependent (LE, LTNat, Nat (..), plus)
 import GHC.Exts (
     Array#,
     Int (..),
@@ -52,6 +58,8 @@ import GHC.Exts (
     MutableArray#,
     RealWorld,
     State#,
+    cloneArray#,
+    copyArray#,
     indexArray#,
     newArray#,
     readArray#,
@@ -62,11 +70,12 @@ import GHC.Exts (
     unsafeFreezeArray#,
     writeArray#,
     (+#),
+    (-#),
     (<#),
     (>=#),
  )
 import Unsafe.Coerce (unsafeCoerce)
-import Prelude (Maybe (..))
+import Prelude (Maybe (..), error)
 
 {- Note [Trusted linear-dependent array boundary]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -191,6 +200,59 @@ toListArray (UnsafeMkArray arr#) = go 0#
                 (# x #) -> x : go (i# +# 1#)
             _ -> []
 {-# INLINE toListArray #-}
+
+{- | Concatenate two length-indexed immutable arrays using bulk 'copyArray#'
+and zero-copy 'unsafeFreezeArray#' with zero runtime bounds checks.
+-}
+appendArray :: forall {m :: Nat} {n :: Nat} {a}. Array m a -> Array n a -> Array (plus m n) a
+appendArray (UnsafeMkArray a1#) (UnsafeMkArray a2#) =
+    runRW#
+        ( \s0 ->
+            let !len1# = sizeofArray# a1#
+                !len2# = sizeofArray# a2#
+             in case newArray# (len1# +# len2#) (error "Data.Array.Dependent.appendArray: uninitialized slot") s0 of
+                    (# s1, dst# #) -> case copyArray# a1# 0# dst# 0# len1# s1 of
+                        s2 -> case copyArray# a2# 0# dst# len1# len2# s2 of
+                            s3 -> case unsafeFreezeArray# dst# s3 of
+                                (# _, res# #) -> UnsafeMkArray res#
+        )
+{-# INLINE appendArray #-}
+
+{- | Extract a verified slice of length @len@ starting at offset @off@ via a
+single 'cloneArray#' primop with zero runtime bounds checks.
+-}
+sliceArray ::
+    forall {n :: Nat} {a}.
+    foreach (off :: Nat) ->
+    foreach (len :: Nat) ->
+    LE (plus off len) n ->
+    Array n a ->
+    Array len a
+sliceArray off len _ (UnsafeMkArray src#) =
+    UnsafeMkArray (cloneArray# src# (natToInt# off) (natToInt# len))
+{-# INLINE sliceArray #-}
+
+-- | Take the first @m@ elements of an @Array (plus m n) a@ via 'cloneArray#'.
+takeArray :: forall {n :: Nat} {a}. foreach (m :: Nat) -> Array (plus m n) a -> Array m a
+takeArray m (UnsafeMkArray src#) =
+    UnsafeMkArray (cloneArray# src# 0# (natToInt# m))
+{-# INLINE takeArray #-}
+
+-- | Drop the first @m@ elements of an @Array (plus m n) a@ via 'cloneArray#'.
+dropArray :: forall {n :: Nat} {a}. foreach (m :: Nat) -> Array (plus m n) a -> Array n a
+dropArray m (UnsafeMkArray src#) =
+    let !off# = natToInt# m
+        !len# = sizeofArray# src# -# off#
+     in UnsafeMkArray (cloneArray# src# off# len#)
+{-# INLINE dropArray #-}
+
+-- | Split an @Array (plus m n) a@ at offset @m@ into two cloned sub-arrays.
+splitAtArray :: forall {n :: Nat} {a}. foreach (m :: Nat) -> Array (plus m n) a -> (Array m a, Array n a)
+splitAtArray m (UnsafeMkArray src#) =
+    let !off# = natToInt# m
+        !rem# = sizeofArray# src# -# off#
+     in (UnsafeMkArray (cloneArray# src# 0# off#), UnsafeMkArray (cloneArray# src# off# rem#))
+{-# INLINE splitAtArray #-}
 
 -- | Allocate a linear mutable array of static length @n@, run a linear scope, and return its result.
 allocMArray ::
