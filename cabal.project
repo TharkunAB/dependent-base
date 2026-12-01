@@ -2,3 +2,4 @@ packages:
   .
   dependent-math
   dependent-containers
+  dependent-array

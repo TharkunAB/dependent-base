@@ -1,0 +1,48 @@
+cabal-version: 3.0
+name: dependent-array
+version: 0.1.0.0
+synopsis: Length-indexed immutable and linear mutable arrays for Dependent Haskell
+description:
+  Type-level length-indexed arrays combining @-XDependentTypes@ (total
+  bounds-checked indexing via 'Data.Fin.Dependent.Fin', 'Data.Nat.Dependent.LTNat',
+  and machine-word 'Data.Array.Dependent.Ix') with @-XLinearTypes@ (linear
+  mutable arrays supporting safe in-place updates and zero-copy 'freeze').
+
+homepage: https://github.com/TharkunAB/dependent-base
+bug-reports: https://github.com/TharkunAB/dependent-base/issues
+license: BSD-3-Clause
+license-file: LICENSE
+author: Matthias Pall Gissurarson
+maintainer: mpg@mpg.is
+copyright: 2026 Tharkun AB and Matthias Pall Gissurarson
+category: Data Structures, Dependent Types
+build-type: Simple
+
+library
+  exposed-modules:
+    Data.Array.Dependent
+    Data.Array.Mutable.Linear.Dependent
+    Data.Linear.Dependent
+
+  other-modules:
+    Data.Array.Dependent.Internal
+
+  hs-source-dirs: src
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
+
+test-suite dependent-array-laws
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  hs-source-dirs: test
+  default-language: GHC2024
+  ghc-options: -Wall
+  build-depends:
+    base >=4.23 && <5,
+    dependent-array,
+    dependent-base >=0.1 && <0.2,
+    dependent-math >=0.1 && <0.2,
