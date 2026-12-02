@@ -25,6 +25,8 @@ library
     Data.Category.Functor.Dependent
     Data.Category.Limits.Dependent
     Data.Category.Monad.Dependent
+    Data.Category.Sheaf.Dependent
+    Data.Category.Topos.Dependent
     Data.Category.Yoneda.Dependent
     Data.Iso.Dependent
     Data.Lattice.FixedPoint.Dependent
@@ -58,6 +60,7 @@ test-suite dependent-math-laws
   other-modules:
     CategoryLaws
     LatticeFixtures
+    ToposLaws
 
   hs-source-dirs: test
   default-language: GHC2024
