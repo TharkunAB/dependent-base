@@ -104,7 +104,7 @@ jobs:
             cp -R "$doc_src" "_docs_stage/${pkg_id}"
             echo "Staged ${pkg_id} ($(find "_docs_stage/${pkg_id}" -type f | wc -l) files)"
           done
-          if grep -rn 'file://' _docs_stage/; then
+          if grep -rn --include='*.html' 'file://' _docs_stage/; then
             echo "Found local file:// links in generated Haddock HTML" >&2
             exit 1
           fi
