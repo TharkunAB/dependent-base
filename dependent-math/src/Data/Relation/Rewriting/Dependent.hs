@@ -16,8 +16,12 @@ module Data.Relation.Rewriting.Dependent (
     starTrans,
     starSnoc,
     starMap,
+    starMapR,
     starIdem,
     starImage,
+    starMap2,
+    starAll2,
+    starAll2With,
 
     -- * Normal forms and deterministic reduction
     NormalForm,
@@ -33,6 +37,12 @@ module Data.Relation.Rewriting.Dependent (
     joinStepR,
     joinStarL,
     joinStarR,
+    joinMap,
+    joinMapR,
+    joinImage,
+    joinMap2,
+    joinAll2,
+    joinAll2With,
     Conv (..),
     convSym,
     convTrans,
@@ -81,7 +91,8 @@ module Data.Relation.Rewriting.Dependent (
 
 import Data.Decision (Not, absurd)
 import Data.Kind (Type)
-import Data.Type.Equality.Dependent (Inspect (..), U, (:~:) (Refl))
+import Data.List.Dependent.All (All2 (..))
+import Data.Type.Equality.Dependent (Inspect (..), Matchability, U, (:~:) (Refl))
 import Prelude ()
 
 -- | Reflexive-transitive closure of a binary reduction relation @r@.
@@ -123,6 +134,19 @@ starMap ::
 starMap _ StarRefl = StarRefl
 starMap f (StarStep xy rest) = StarStep (f xy) (starMap f rest)
 
+-- | Map a retained-endpoint relation inclusion over a 'Star' derivation using a target-recovery callback.
+starMapR ::
+    forall {a} {r :: a -> a -> Type} {s :: a -> a -> Type} {y :: a}.
+    StepTarget r ->
+    (forall {v :: a}. foreach (u :: a) -> r u v -> s u v) ->
+    foreach (x :: a) ->
+    Star r x y ->
+    Star s x y
+starMapR _ _ _ StarRefl = StarRefl
+starMapR target f x (StarStep xy rest) =
+    case target x xy of
+        Reveal x1 Refl -> StarStep (f x xy) (starMapR target f x1 rest)
+
 -- | Idempotence of reflexive-transitive closure.
 starIdem ::
     forall {a} {r :: a -> a -> Type} {x :: a} {y :: a}.
@@ -133,12 +157,100 @@ starIdem (StarStep xy rest) = starTrans xy (starIdem rest)
 
 -- | Lift a step simulation along @f@ to multi-step 'Star' derivations.
 starImage ::
-    forall {a} {b} {r :: a -> a -> Type} {s :: b -> b -> Type} (f :: a %U -> b) {x :: a} {y :: a}.
+    forall {a} {b} {m :: Matchability} {r :: a -> a -> Type} {s :: b -> b -> Type} (f :: a %m -> b) {x :: a} {y :: a}.
     (forall {u :: a} {v :: a}. r u v -> s (f u) (f v)) ->
     Star r x y ->
     Star s (f x) (f y)
 starImage _ StarRefl = StarRefl
 starImage sim (StarStep xy rest) = StarStep (sim xy) (starImage @f sim rest)
+
+-- | Lift two multi-step 'Star' derivations through a binary constructor or function @f@.
+starMap2 ::
+    forall
+        {a}
+        {b}
+        {c}
+        {m1 :: Matchability}
+        {m2 :: Matchability}
+        {r1 :: a -> a -> Type}
+        {r2 :: b -> b -> Type}
+        {s :: c -> c -> Type}
+        (f :: a %m1 -> b %m2 -> c)
+        {x1 :: a}
+        {y1 :: a}
+        {x2 :: b}
+        {y2 :: b}.
+    (forall {u :: a} {v :: a}. r1 u v -> s (f u x2) (f v x2)) ->
+    (forall {u :: b} {v :: b}. r2 u v -> s (f y1 u) (f y1 v)) ->
+    Star r1 x1 y1 ->
+    Star r2 x2 y2 ->
+    Star s (f x1 x2) (f y1 y2)
+starMap2 stepL stepR xy1 xy2 = starTrans (goL xy1) (goR xy2)
+  where
+    goL :: forall {u :: a} {v :: a}. Star r1 u v -> Star s (f u x2) (f v x2)
+    goL StarRefl = StarRefl
+    goL (StarStep step rest) = StarStep (stepL step) (goL rest)
+
+    goR :: forall {u :: b} {v :: b}. Star r2 u v -> Star s (f y1 u) (f y1 v)
+    goR StarRefl = StarRefl
+    goR (StarStep step rest) = StarStep (stepR step) (goR rest)
+
+all2ReflFromL ::
+    forall {a} {b} {p :: a -> b -> Type} {r :: a -> a -> Type} {xs :: [a]} {ys :: [b]}.
+    (forall {u :: a}. r u u) ->
+    All2 p xs ys ->
+    All2 r xs xs
+all2ReflFromL _ ANil2 = ANil2
+all2ReflFromL reflR (ACons2 _ rest) = ACons2 reflR (all2ReflFromL reflR rest)
+
+all2ReflFromR ::
+    forall {a} {b} {p :: a -> b -> Type} {r :: b -> b -> Type} {xs :: [a]} {ys :: [b]}.
+    (forall {u :: b}. r u u) ->
+    All2 p xs ys ->
+    All2 r ys ys
+all2ReflFromR _ ANil2 = ANil2
+all2ReflFromR reflR (ACons2 _ rest) = ACons2 reflR (all2ReflFromR reflR rest)
+
+liftAll2Head ::
+    forall {a} {r :: a -> a -> Type} {x :: a} {y :: a} {zs :: [a]}.
+    Star r x y ->
+    All2 r zs zs ->
+    Star (All2 r) (x : zs) (y : zs)
+liftAll2Head StarRefl _ = StarRefl
+liftAll2Head (StarStep step more) reflZs =
+    StarStep (ACons2 step reflZs) (liftAll2Head more reflZs)
+
+liftAll2Tail ::
+    forall {a} {r :: a -> a -> Type} {y :: a} {xs :: [a]} {ys :: [a]}.
+    (forall {u :: a}. r u u) ->
+    Star (All2 r) xs ys ->
+    Star (All2 r) (y : xs) (y : ys)
+liftAll2Tail _ StarRefl = StarRefl
+liftAll2Tail reflR (StarStep step more) =
+    StarStep (ACons2 reflR step) (liftAll2Tail reflR more)
+
+-- | Lift elementwise multi-step derivations into @Star (All2 r)@ for a reflexive relation @r@.
+starAll2 ::
+    forall {a} {r :: a -> a -> Type} {xs :: [a]} {ys :: [a]}.
+    (forall {u :: a}. r u u) ->
+    All2 (Star r) xs ys ->
+    Star (All2 r) xs ys
+starAll2 _ ANil2 = StarRefl
+starAll2 reflR (ACons2 xy rest) =
+    starTrans
+        (liftAll2Head xy (all2ReflFromL reflR rest))
+        (liftAll2Tail reflR (starAll2 reflR rest))
+
+-- | Lift elementwise multi-step derivations into any list-congruent relation @s@.
+starAll2With ::
+    forall {a} {r :: a -> a -> Type} {s :: [a] -> [a] -> Type} {xs :: [a]} {ys :: [a]}.
+    (forall {u :: a} {v :: a} {ws :: [a]}. r u v -> s (u : ws) (v : ws)) ->
+    (forall {w :: a} {us :: [a]} {vs :: [a]}. s us vs -> s (w : us) (w : vs)) ->
+    All2 (Star r) xs ys ->
+    Star s xs ys
+starAll2With _ _ ANil2 = StarRefl
+starAll2With stepH stepT (ACons2 xy rest) =
+    starMap2 @(:) stepH stepT xy (starAll2With stepH stepT rest)
 
 -- | Proof that @x@ has no outgoing @r@-step.
 type NormalForm (r :: a -> a -> Type) (x :: a) = forall {y :: a}. Not (r x y)
@@ -221,6 +333,83 @@ joinStarR ::
     Join r x z ->
     Join r x y
 joinStarR yz (MkJoin xw zw) = MkJoin xw (starTrans yz zw)
+
+-- | Map a relation inclusion over both sides of a 'Join' witness.
+joinMap ::
+    forall {a} {r :: a -> a -> Type} {s :: a -> a -> Type} {x :: a} {y :: a}.
+    (forall {u :: a} {v :: a}. r u v -> s u v) ->
+    Join r x y ->
+    Join s x y
+joinMap f (MkJoin xz yz) = MkJoin (starMap f xz) (starMap f yz)
+
+-- | Map a retained-endpoint relation inclusion over both sides of a 'Join' witness.
+joinMapR ::
+    forall {a} {r :: a -> a -> Type} {s :: a -> a -> Type}.
+    StepTarget r ->
+    (forall {v :: a}. foreach (u :: a) -> r u v -> s u v) ->
+    foreach (x :: a) ->
+    foreach (y :: a) ->
+    Join r x y ->
+    Join s x y
+joinMapR target f x y (MkJoin xz yz) =
+    MkJoin (starMapR target f x xz) (starMapR target f y yz)
+
+-- | Lift a 'Join' witness along @f@ using a single-step simulation.
+joinImage ::
+    forall {a} {b} {m :: Matchability} {r :: a -> a -> Type} {s :: b -> b -> Type} (f :: a %m -> b) {x :: a} {y :: a}.
+    (forall {u :: a} {v :: a}. r u v -> s (f u) (f v)) ->
+    Join r x y ->
+    Join s (f x) (f y)
+joinImage sim (MkJoin xz yz) = MkJoin (starImage @f sim xz) (starImage @f sim yz)
+
+-- | Lift two 'Join' witnesses through a matchable binary constructor @f@.
+joinMap2 ::
+    forall
+        {a}
+        {b}
+        {c}
+        {r1 :: a -> a -> Type}
+        {r2 :: b -> b -> Type}
+        {s :: c -> c -> Type}
+        (f :: a -> b -> c)
+        {x1 :: a}
+        {y1 :: a}
+        {x2 :: b}
+        {y2 :: b}.
+    (forall {u :: a} {v :: a} {w :: b}. r1 u v -> s (f u w) (f v w)) ->
+    (forall {w :: a} {u :: b} {v :: b}. r2 u v -> s (f w u) (f w v)) ->
+    Join r1 x1 y1 ->
+    Join r2 x2 y2 ->
+    Join s (f x1 x2) (f y1 y2)
+joinMap2 stepL stepR (MkJoin x1z1 y1z1) (MkJoin x2z2 y2z2) =
+    MkJoin
+        (starMap2 @f stepL stepR x1z1 x2z2)
+        (starMap2 @f stepL stepR y1z1 y2z2)
+
+-- | Lift elementwise 'Join' witnesses into @Join (All2 r)@ for a reflexive relation @r@.
+joinAll2 ::
+    forall {a} {r :: a -> a -> Type} {xs :: [a]} {ys :: [a]}.
+    (forall {u :: a}. r u u) ->
+    All2 (Join r) xs ys ->
+    Join (All2 r) xs ys
+joinAll2 _ ANil2 = MkJoin StarRefl StarRefl
+joinAll2 reflR (ACons2 (MkJoin xz yz) rest) =
+    case joinAll2 reflR rest of
+        MkJoin xszs yszs ->
+            MkJoin
+                (starTrans (liftAll2Head xz (all2ReflFromL reflR rest)) (liftAll2Tail reflR xszs))
+                (starTrans (liftAll2Head yz (all2ReflFromR reflR rest)) (liftAll2Tail reflR yszs))
+
+-- | Lift elementwise 'Join' witnesses into any list-congruent relation @s@.
+joinAll2With ::
+    forall {a} {r :: a -> a -> Type} {s :: [a] -> [a] -> Type} {xs :: [a]} {ys :: [a]}.
+    (forall {u :: a} {v :: a} {ws :: [a]}. r u v -> s (u : ws) (v : ws)) ->
+    (forall {w :: a} {us :: [a]} {vs :: [a]}. s us vs -> s (w : us) (w : vs)) ->
+    All2 (Join r) xs ys ->
+    Join s xs ys
+joinAll2With _ _ ANil2 = MkJoin StarRefl StarRefl
+joinAll2With stepH stepT (ACons2 j rest) =
+    joinMap2 @(:) stepH stepT j (joinAll2With stepH stepT rest)
 
 -- | Symmetric-reflexive-transitive (convertibility) closure of @r@.
 data Conv (r :: a -> a -> Type) (x :: a) (y :: a) where

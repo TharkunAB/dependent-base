@@ -16,6 +16,7 @@ import Data.Fin.Dependent (Fin (..))
 import Data.Iso.Dependent qualified as Iso
 import Data.Lattice.FixedPoint.Dependent qualified as Lfp
 import Data.Lattice.Order.Dependent qualified as LatOrd
+import Data.List.Dependent.All qualified as All
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.List.Thinning.Dependent qualified as Thin
 import Data.Nat.Dependent (LE (..), Nat (..), maxNat (..), plus (..))
@@ -481,6 +482,14 @@ parReflSource x step = case step of
 parReflDiamondR :: Rw.DiamondR ParRefl
 parReflDiamondR _ = parReflDiamond
 
+data PairStep (p :: (Nat, Nat)) (q :: (Nat, Nat)) where
+    PairStepL :: DecStep a a' -> PairStep '(a, b) '(a', b)
+    PairStepR :: DecStep b b' -> PairStep '(a, b) '(a, b')
+
+data ListStep (xs :: [Nat]) (ys :: [Nat]) where
+    ListStepH :: DecStep x y -> ListStep (x : xs) (y : xs)
+    ListStepT :: ListStep xs ys -> ListStep (x : xs) (x : ys)
+
 checkRewriting :: Bool
 checkRewriting =
     let twoToZero :: Rw.Star DecStep (Succ (Succ Zero)) Zero
@@ -526,7 +535,24 @@ checkRewriting =
                 && ( case Rw.confluentToChurchRosserR parReflTarget parReflSource confParReflR (Succ Zero) (Rw.ConvFwd PRStep (Rw.ConvBwd PRStep Rw.ConvRefl)) of
                         Rw.MkJoin _ _ -> True
                    )
-     in detOk && crOk && jtOk && simOk && nfUniqueOk && retOk && case confDec twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True
+        parStar :: Rw.Star ParRefl (Succ Zero) Zero
+        parStar = Rw.starSingle PRStep
+        parJoin :: Rw.Join ParRefl (Succ Zero) Zero
+        parJoin = Rw.MkJoin parStar Rw.StarRefl
+        decJoin :: Rw.Join DecStep (Succ (Succ Zero)) Zero
+        decJoin = Rw.MkJoin twoToZero Rw.StarRefl
+        congOk =
+            (case Rw.starMapR parReflTarget (\_ s -> s) (Succ Zero) parStar of Rw.StarStep _ _ -> True)
+                && (case Rw.joinMap (\DecByOne -> PRStep) decJoin of Rw.MkJoin _ _ -> True)
+                && (case Rw.joinMapR parReflTarget (\_ s -> s) (Succ Zero) Zero parJoin of Rw.MkJoin _ _ -> True)
+                && (case Rw.joinImage @Succ (\DecByOne -> DecByOne) decJoin of Rw.MkJoin _ _ -> True)
+                && (case Rw.starMap2 @'(,) PairStepL PairStepR twoToZero (Rw.starSingle DecByOne) of Rw.StarStep _ _ -> True)
+                && (case Rw.joinMap2 @'(,) PairStepL PairStepR decJoin decJoin of Rw.MkJoin _ _ -> True)
+                && (case Rw.starAll2 PRRefl (All.ACons2 parStar (All.ACons2 Rw.StarRefl All.ANil2)) of Rw.StarStep _ _ -> True)
+                && (case Rw.joinAll2 PRRefl (All.ACons2 parJoin (All.ACons2 Rw.joinRefl All.ANil2)) of Rw.MkJoin _ _ -> True)
+                && (case Rw.starAll2With ListStepH ListStepT (All.ACons2 twoToZero (All.ACons2 Rw.StarRefl All.ANil2)) of Rw.StarStep _ _ -> True)
+                && (case Rw.joinAll2With ListStepH ListStepT (All.ACons2 decJoin (All.ACons2 Rw.joinRefl All.ANil2)) of Rw.MkJoin _ _ -> True)
+     in detOk && crOk && jtOk && simOk && nfUniqueOk && retOk && congOk && case confDec twoToZero (Rw.starSingle DecByOne) of Rw.MkJoin _ _ -> True
 
 checkThinning :: Bool
 checkThinning =
