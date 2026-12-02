@@ -497,6 +497,73 @@ main = do
                     _ -> False
                 )
 
+    -- Proof-producing edge-labeled ProofDisjointSet: LCA-trimmed paths, re-rooting orientation, and UnionChain
+    let proofUfRes :: (Int, Int, Bool, Bool, Bool, Maybe [(DS.UnionDir, String)], Maybe [(DS.UnionDir, String)], Bool, Bool)
+        proofUfRes =
+            DS.allocProofDisjointSet
+                (6 :: Nat)
+                ( \p0 ->
+                    let e0, e1, e2, e3, e4, e5 :: Fin (6 :: Nat)
+                        e0 = FZ
+                        e1 = FS FZ
+                        e2 = FS (FS FZ)
+                        e3 = FS (FS (FS FZ))
+                        e4 = FS (FS (FS (FS FZ)))
+                        e5 = FS (FS (FS (FS (FS FZ))))
+                     in case DS.sizeProofDisjointSet p0 of
+                            (Ur sz, p1) ->
+                                case DS.unionWithLabelFin e0 e1 "e01" p1 of
+                                    (Ur m01, p2) ->
+                                        case DS.unionWithLabelFin e2 e1 "e21" p2 of
+                                            (Ur m21, p3) ->
+                                                case DS.unionWithLabelFin e3 e4 "e34" p3 of
+                                                    (Ur _, p4) ->
+                                                        case DS.unionWithLabelFin e4 e2 "e42" p4 of
+                                                            (Ur _, p5) ->
+                                                                case DS.unionWithLabelFin e0 e3 "dup" p5 of
+                                                                    (Ur dup03, p6) ->
+                                                                        case DS.numProofComponents p6 of
+                                                                            (Ur comps, p7) ->
+                                                                                case DS.findWithProofFin (6 :: Nat) e0 e3 p7 of
+                                                                                    (Ur mbChain03, p8) ->
+                                                                                        case DS.findWithProofFin (6 :: Nat) e3 e0 p8 of
+                                                                                            (Ur mbChain30, p9) ->
+                                                                                                case DS.findWithProofFin (6 :: Nat) e0 e0 p9 of
+                                                                                                    (Ur mbRefl, p10) ->
+                                                                                                        case DS.findWithProofFin (6 :: Nat) e0 e5 p10 of
+                                                                                                            (Ur mbDisj, p11) ->
+                                                                                                                case DS.consumeProofDisjointSet p11 of
+                                                                                                                    Ur () ->
+                                                                                                                        Ur
+                                                                                                                            ( sz
+                                                                                                                            , comps
+                                                                                                                            , m01
+                                                                                                                            , m21
+                                                                                                                            , dup03
+                                                                                                                            , fmap DS.chainLabels mbChain03
+                                                                                                                            , fmap DS.chainLabels mbChain30
+                                                                                                                            , case mbRefl of
+                                                                                                                                Just DS.ChainRefl -> True
+                                                                                                                                _ -> False
+                                                                                                                            , case mbDisj of
+                                                                                                                                Nothing -> True
+                                                                                                                                Just _ -> False
+                                                                                                                            )
+                )
+    case proofUfRes of
+        (sz, comps, m01, m21, dup03, lbls03, lbls30, reflOk, disjOk) -> do
+            assertBool "ProofDisjointSet size == 6" (sz == 6)
+            assertBool "ProofDisjointSet comps == 2" (comps == 2)
+            assertBool "ProofDisjointSet merges & dup" (m01 && m21 && not dup03)
+            assertBool
+                "ProofDisjointSet oriented proof 0 -> 3"
+                (lbls03 == Just [(DS.UnionFwd, "e01"), (DS.UnionBwd, "e21"), (DS.UnionBwd, "e42"), (DS.UnionBwd, "e34")])
+            assertBool
+                "ProofDisjointSet reversed oriented proof 3 -> 0"
+                (lbls30 == Just [(DS.UnionFwd, "e34"), (DS.UnionFwd, "e42"), (DS.UnionFwd, "e21"), (DS.UnionBwd, "e01")])
+            assertBool "ProofDisjointSet reflexive proof" reflOk
+            assertBool "ProofDisjointSet disjoint returns Nothing" disjOk
+
     -- Length-indexed zero-copy ByteSlice + linear MByteBuffer
     let bsHello :: Bytes.ByteSlice (5 :: Nat)
         bsHello = case Bytes.fromWord8ListExact (5 :: Nat) [104, 101, 108, 108, 111] of
