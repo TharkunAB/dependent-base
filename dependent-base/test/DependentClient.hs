@@ -418,8 +418,49 @@ checkDependentSuite =
                      allZ2 = AllCons LEZero (AllCons LEZero AllNil)
                      mapped :: All (LE (Succ Zero)) '[Succ (Succ Zero), Succ (Succ (Succ Zero))]
                      mapped = LA.mapAll (NP.leTrans (LESucc LEZero)) allLe
-                  in case (mapped, LA.splitAllAppend @'[Succ Zero, Succ (Succ Zero)] [Zero] (LA.allAppend allZ1 allZ2)) of
-                        (AllCons _ _, (AllCons LEZero AllNil, AllCons _ _)) -> True
+                     a2 :: LA.All2 LE '[Zero, Succ Zero] '[Zero, Succ (Succ Zero)]
+                     a2 = LA.ACons2 LEZero (LA.ACons2 (LESucc LEZero) LA.ANil2)
+                     a2Refl :: LA.All2 LE '[Zero, Succ (Succ Zero)] '[Zero, Succ (Succ Zero)]
+                     a2Refl = LA.all2Refl NP.leRefl [Zero, Succ (Succ Zero)]
+                     a2Sym :: LA.All2 (:~:) '[Zero, Succ (Succ Zero)] '[Zero, Succ (Succ Zero)]
+                     a2Sym = LA.all2Sym (\(Refl :: x :~: y) -> Eq.sym Refl) (LA.all2Refl (\_ -> Refl) [Zero, Succ (Succ Zero)])
+                     a2Tr :: LA.All2 LE '[Zero, Succ Zero] '[Zero, Succ (Succ Zero)]
+                     a2Tr = LA.all2Trans NP.leTrans a2 a2Refl
+                     a2Map :: LA.All2 LE '[Zero, Succ Zero] '[Zero, Succ (Succ Zero)]
+                     a2Map = LA.all2Map (\le -> le) a2
+                     lk0 :: LA.Lookup '[Zero, Succ Zero] Zero Zero
+                     lk0 = LA.LHere
+                     lk1 :: LA.Lookup '[Zero, Succ (Succ Zero)] (Succ Zero) (Succ (Succ Zero))
+                     lk1 = LA.LThere LA.LHere
+                     lkMap :: LA.Lookup (L.map Succ '[Zero, Succ Zero]) Zero (Succ Zero)
+                     lkMap = LA.lookupMap @Succ lk0
+                     lkAppL :: LA.Lookup ('[Zero, Succ Zero] ++ '[Succ (Succ Zero)]) Zero Zero
+                     lkAppL = LA.lookupAppendL lk0
+                     lkAppR :: LA.Lookup ('[Zero] ++ '[Succ (Succ Zero)]) (Succ Zero) (Succ (Succ Zero))
+                     lkAppR = LA.lookupAppendR [Zero] LA.LHere
+                     pref :: LA.Prefix '[Zero] ('[Zero] ++ '[Succ (Succ Zero)])
+                     pref = LA.prefixAppend [Zero]
+                     drp :: LA.Drop (Succ Zero) ('[Zero] ++ '[Succ (Succ Zero)]) '[Succ (Succ Zero)]
+                     drp = LA.dropAppend [Zero]
+                  in case ( mapped
+                          , LA.splitAllAppend @'[Succ Zero, Succ (Succ Zero)] [Zero] (LA.allAppend allZ1 allZ2)
+                          , LA.all2Lookup a2 (LA.LThere LA.LHere) lk1
+                          , LA.lookupUnique lk0 lk0
+                          , LA.lookupUnique (LA.prefixLookup (LA.prefixTrans (LA.prefixRefl [Zero]) pref) LA.LHere) LA.LHere
+                          , LA.dropUnique drp (LA.DropSucc LA.DropZero)
+                          , LA.lookupUnique (LA.dropLookup drp LA.LHere) lkAppR
+                          , a2Refl
+                          , a2Sym
+                          , a2Tr
+                          , a2Map
+                          , LA.all2Append a2 a2
+                          , lkMap
+                          , lkAppL
+                          , LA.lookupToElem lk0
+                          ) of
+                        (AllCons _ _, (AllCons LEZero AllNil, AllCons _ _), LESucc LEZero, Refl, Refl, Refl, Refl, _, _, _, _, _, _, _, _) ->
+                            decToBool (LA.decAll2 NP.decLE [Zero, Succ Zero] [Zero, two])
+                                && not (decToBool (LA.decAll2 NP.decLE [two] [Zero]))
                )
             && ( let s1 :: Sigma Nat (VecAt Char)
                      s1 = Pair (Succ (Succ Zero)) (VCons 'a' (VCons 'a' VNil))
