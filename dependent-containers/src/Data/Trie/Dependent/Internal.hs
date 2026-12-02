@@ -35,7 +35,7 @@ module Data.Trie.Dependent.Internal (
 
 import Data.Nat.Dependent (Nat (..), plus)
 import Data.Ord.Dependent (Ordering (..))
-import Prelude (Bool (..), Eq, Maybe (..), Show, foldr, map, (++))
+import Prelude (Bool (..), Eq, Maybe (..), Show, map, (++))
 
 -- | A prefix trie node holding an optional value and comparator-sorted children.
 data Trie k v = MkTrie (Maybe v) [(k, Trie k v)]
@@ -229,4 +229,7 @@ keysWithPrefixTrie cmp prefix t =
 
 -- | Build a trie from a list of @(key, value)@ entries (later entries win on ties).
 fromListTrie :: (k -> k -> Ordering) -> [([k], v)] -> Trie k v
-fromListTrie cmp = foldr (\(ks, v) acc -> insertTrie cmp ks v acc) emptyTrie
+fromListTrie cmp = go emptyTrie
+  where
+    go !acc [] = acc
+    go !acc ((ks, v) : rest) = go (insertTrie cmp ks v acc) rest

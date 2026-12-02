@@ -2,6 +2,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for domain-indexed linear mutable disjoint-set
@@ -91,6 +92,7 @@ O(alpha(n)) amortized cost with zero heap allocation and zero bounds checks.
 -}
 
 -- | Linearly owned domain-indexed union-find forest over @0 .. n-1@.
+type role DisjointSet nominal
 data DisjointSet (n :: Nat)
     = UnsafeMkDisjointSet !Int# !Int# !(MutableByteArray# RealWorld) !(MutableByteArray# RealWorld)
 

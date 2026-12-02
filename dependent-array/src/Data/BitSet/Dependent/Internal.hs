@@ -3,6 +3,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for domain-indexed bit-packed sets ('BitSet') and
@@ -110,12 +111,14 @@ word when @n# > 0#@.
 -}
 
 -- | Immutable domain-indexed bitset holding elements in @0 .. n-1@.
+type role BitSet nominal
 data BitSet (n :: Nat) = UnsafeMkBitSet !Int# !ByteArray#
 
 instance Eq (BitSet n) where
     (==) = eqBitSet
 
 -- | Linearly owned mutable bitset holding elements in @0 .. n-1@.
+type role MBitSet nominal
 data MBitSet (n :: Nat) = UnsafeMkMBitSet !Int# !(MutableByteArray# RealWorld)
 
 wordSizeBytes# :: () -> Int#

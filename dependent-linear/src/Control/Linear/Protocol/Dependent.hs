@@ -1,6 +1,7 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE StandaloneDeriving #-}
 
 {- | Indexed linear typestate protocols ('LTrans', 'LinearChannel'), statically
@@ -123,6 +124,7 @@ lModifyState :: (f s1 %1 -> f s2) %1 -> LTrans f s1 s2 ()
 lModifyState tr = MkLTrans (\s1 -> ((), tr s1))
 
 -- | Linear capability token representing exactly @n@ remaining credits.
+type role Budget nominal
 data Budget (n :: Nat) where
     UnsafeMkBudget :: Budget n
 
@@ -159,6 +161,7 @@ data ChanState
     deriving (Eq, Show)
 
 -- | Linear channel handle indexed by its current protocol phase.
+type role LinearChannel nominal representational
 data LinearChannel (st :: ChanState) a where
     UnsafeMkChannel :: Maybe a -> LinearChannel st a
 

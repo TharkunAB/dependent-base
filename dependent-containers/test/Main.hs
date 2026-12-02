@@ -624,6 +624,12 @@ main = do
     assertBool "trie lookup [1,2]" (Trie.lookupTrie compareNat (1 : 2 : []) tr0 == Just True)
     assertBool "trie lookup [1,3]" (Trie.lookupTrie compareNat (1 : 3 : []) tr0 == Just False)
     assertBool "trie lookup absent" (Trie.lookupTrie compareNat (1 : 4 : []) tr0 == Nothing)
+    let trDup :: Trie.Trie Nat String
+        trDup =
+            Trie.fromListTrie
+                compareNat
+                ((((0 :: Nat) : []), "first") : (((0 :: Nat) : []), "last") : [])
+    assertBool "trie duplicate later wins" (Trie.lookupTrie compareNat ((0 :: Nat) : []) trDup == Just "last")
     assertBool
         "trie keysWithPrefix [1]"
         ( Trie.keysWithPrefixTrie compareNat (1 : []) tr0

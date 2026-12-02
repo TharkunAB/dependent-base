@@ -3,6 +3,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for length-indexed unboxed 'Int' arrays ('IntArray')
@@ -100,9 +101,11 @@ Haskell unique ownership:
 -}
 
 -- | Immutable unboxed 'Int' array whose static length is @n :: Nat@.
+type role IntArray nominal
 data IntArray (n :: Nat) = UnsafeMkIntArray ByteArray#
 
 -- | Linearly owned mutable unboxed 'Int' array whose static length is @n :: Nat@.
+type role MIntArray nominal
 data MIntArray (n :: Nat) where
     UnsafeMkMIntArray :: MutableByteArray# RealWorld -> MIntArray n
 

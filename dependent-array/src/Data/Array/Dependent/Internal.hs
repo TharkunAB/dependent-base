@@ -3,6 +3,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for length-indexed immutable arrays ('Array') and
@@ -91,7 +92,10 @@ unique ownership:
    @0# <=# i# <# natToInt# n@, constructed only from @Fin n@, @LTNat i n@, or
    a single boundary check against @sizeofArray#@. All reads and writes using
    @Ix n@ or @Fin n@ therefore omit runtime bounds checks safely.
-3. Linearity and zero-copy freeze: @allocMArray@ and @thawArray@ hand the
+3. Role safety: 'Array', 'MArray', and 'Ix' assign nominal role to their
+   length/bound index @n :: Nat@ so @Data.Coerce.coerce@ cannot change array
+   bounds or forge out-of-bounds indices.
+4. Linearity and zero-copy freeze: @allocMArray@ and @thawArray@ hand the
    caller the sole linear handle @MArray n a@. Every linear mutation consumes
    the incoming @MArray n a@ strictly via pattern matching before sequencing
    the next primop through @runRW#@, preserving evaluation order at @-O2@.
@@ -100,13 +104,16 @@ unique ownership:
 -}
 
 -- | Immutable array whose static length is @n :: Nat@.
+type role Array nominal representational
 data Array (n :: Nat) (a :: Type) = UnsafeMkArray (Array# a)
 
 -- | Linearly owned mutable array whose static length is @n :: Nat@.
+type role MArray nominal nominal
 data MArray (n :: Nat) (a :: Type) where
     UnsafeMkMArray :: MutableArray# RealWorld a -> MArray n a
 
 -- | Machine-word index guaranteed to satisfy @0 <= i < n@.
+type role Ix nominal
 data Ix (n :: Nat) = UnsafeMkIx Int#
 
 -- | Linear wrapper around GHC's 'runRW#' for trusted primop sequencing.

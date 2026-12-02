@@ -2,6 +2,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE RoleAnnotations #-}
 
 {- | Statically scoped linear regions ('Region') with live-handle counts and
 conservation-indexed linear resource pools ('Pool').
@@ -66,10 +67,12 @@ requires @Pool s cap Zero a@ on exit so every 'Lease' is checked back in.
 -}
 
 -- | Linear region token for scope @s@ tracking @open :: Nat@ live handles.
+type role Region nominal nominal
 data Region (s :: Type) (open :: Nat) where
     UnsafeMkRegion :: Region s open
 
 -- | Linearly owned handle bound to region scope @s@.
+type role Handle nominal representational
 data Handle (s :: Type) (a :: Type) where
     UnsafeMkHandle :: a %1 -> Handle s a
 
@@ -160,10 +163,12 @@ freeHandleDrop (UnsafeMkHandle x) UnsafeMkRegion = lseq x UnsafeMkRegion
 {- | Linear resource pool in scope @s@ holding @avail@ available entries and
 tracking @inUse@ outstanding leases.
 -}
+type role Pool nominal nominal nominal representational
 data Pool (s :: Type) (avail :: Nat) (inUse :: Nat) (a :: Type) where
     UnsafeMkPool :: LVec avail a %1 -> Pool s avail inUse a
 
 -- | Linearly owned lease checked out from a 'Pool' in scope @s@.
+type role Lease nominal representational
 data Lease (s :: Type) (a :: Type) where
     UnsafeMkLease :: a %1 -> Lease s a
 

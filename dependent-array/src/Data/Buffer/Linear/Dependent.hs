@@ -2,6 +2,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Linear capacity- and write-position-indexed mutable byte buffers
@@ -79,6 +80,7 @@ Invariants:
 -}
 
 -- | Linearly owned mutable byte buffer at write cursor @pos@ within capacity @cap@.
+type role ByteBuffer nominal nominal
 data ByteBuffer (pos :: Nat) (cap :: Nat)
     = UnsafeMkByteBuffer !Int# !Int# !(MutableByteArray# RealWorld)
 

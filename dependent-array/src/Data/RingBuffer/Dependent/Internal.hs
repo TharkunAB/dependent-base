@@ -2,6 +2,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for positive-capacity-indexed linear circular ring
@@ -68,6 +69,7 @@ without runtime locking or copying.
 -}
 
 -- | Linearly owned fixed-capacity circular ring buffer of positive capacity @cap@.
+type role RingBuffer nominal nominal
 data RingBuffer (cap :: Nat) a
     = UnsafeMkRingBuffer !Int# !Int# !Int# !(MutableArray# RealWorld a)
 

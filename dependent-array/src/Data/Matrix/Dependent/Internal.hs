@@ -3,6 +3,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for dimension-indexed flat row-major matrices:
@@ -120,12 +121,15 @@ intBytes# n# = case sizeOf (0 :: Int) of
 {-# INLINE intBytes# #-}
 
 -- | Immutable boxed row-major matrix of static dimensions @r@ by @c@.
+type role Matrix nominal nominal representational
 data Matrix (r :: Nat) (c :: Nat) (a :: Type) = UnsafeMkMatrix Int# Int# (Array# a)
 
 -- | Immutable unboxed 'Int' row-major matrix of static dimensions @r@ by @c@.
+type role IntMatrix nominal nominal
 data IntMatrix (r :: Nat) (c :: Nat) = UnsafeMkIntMatrix Int# Int# ByteArray#
 
 -- | Linearly owned mutable unboxed 'Int' matrix of static dimensions @r@ by @c@.
+type role MIntMatrix nominal nominal
 data MIntMatrix (r :: Nat) (c :: Nat) where
     UnsafeMkMIntMatrix :: Int# -> Int# -> MutableByteArray# RealWorld -> MIntMatrix r c
 

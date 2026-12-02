@@ -165,6 +165,15 @@ checkCategory =
             && (case Cat.listToMaybeNT of Cat.MkIsNatTrans _ nat -> case nat @Nat @Nat @Succ [two, three] of Refl -> True)
             && (case Cat.reverseShuntNT of Cat.MkIsNatTrans _ nat -> case nat @Nat @Nat @Succ [two, three] of Refl -> True)
             && (case Cat.toListVecNT @(Succ Zero) of Cat.MkIsNatTrans _ nat -> case nat @Nat @Nat @Succ (Cat.MkFlipVec (VCons two VNil)) of Refl -> True)
+            && ( case Cat.certifiedMaybeFunctor of
+                    Cat.MkCertifiedFunctor eval fid _ ->
+                        case (eval hSucc (Just two), fid (Just two)) of
+                            (Reveal r Refl, Refl) -> r == Just two && Cat.certifiedFmap Cat.certifiedMaybeFunctor id (Just two) == Just two
+               )
+            && ( case (Cat.compCat (Cat.idCat :: Cat.ProdCat Cat.Hask Cat.Hask '(Bool, Bool) '(Bool, Bool)) (Cat.MkProdMor (Cat.MkHask not) (Cat.MkHask id))) of
+                    Cat.MkProdMor _ _ -> True
+                    Cat.ProdId -> False
+               )
 
 checkNatOrder :: Bool
 checkNatOrder =

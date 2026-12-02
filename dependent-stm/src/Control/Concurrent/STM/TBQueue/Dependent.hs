@@ -64,12 +64,14 @@ vectors @front :: Vec a frontLen@ and @back :: Vec a backLen@, a cached element
 count @sz :: Nat@, a zero-bit equality coercion @(sz ~ plus backLen frontLen)@,
 and a bound proof @LE sz cap@.
 
-Placing @backLen@ on the left of @plus@ makes enqueue strictly O(1):
-@plus (Succ backLen) frontLen@ reduces definitionally to @Succ sz@, so
-'tryEnqueueBounded' needs zero arithmetic proof traversal. Dequeue from a
-non-empty @front@ uses 'plusSucc' on @backLen@; dequeue from an empty @front@
-reverses @back@ into @front@ using 'reverseVec' and sets @back = VNil@, where
-@plus Zero restLen@ reduces definitionally to @restLen@.
+Placing @backLen@ on the left of @plus@ eliminates arithmetic equality transport
+on enqueue: @plus (Succ backLen) frontLen@ reduces definitionally to @Succ sz@,
+so 'tryEnqueueBounded' needs zero equality-proof traversal. At runtime, the
+capacity guard @decLT sz cap@ compares the unary Peano naturals @sz@ and @cap@
+in @O(min sz cap)@ time to produce the updated bound witness @LE (Succ sz) cap@.
+Dequeue from a non-empty @front@ uses 'plusSucc' on @backLen@; dequeue from an
+empty @front@ reverses @back@ into @front@ using 'reverseVec' and sets
+@back = VNil@, where @plus Zero restLen@ reduces definitionally to @restLen@.
 -}
 
 -- | Pure two-list FIFO queue with statically bounded size @0 <= sz <= cap@.

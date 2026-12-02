@@ -3,6 +3,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LinearTypes #-}
 {-# LANGUAGE MagicHash #-}
+{-# LANGUAGE RoleAnnotations #-}
 {-# LANGUAGE UnboxedTuples #-}
 
 {- | Trusted primop core for length-indexed zero-copy byte slices ('ByteSlice')
@@ -107,6 +108,7 @@ Equality and lexicographical ordering delegate directly to GHC's native
 -}
 
 -- | Immutable length-indexed slice over a 'ByteArray#'.
+type role ByteSlice nominal
 data ByteSlice (n :: Nat) = UnsafeMkByteSlice !Int# !Int# !ByteArray#
 
 instance Eq (ByteSlice n) where
@@ -119,6 +121,7 @@ instance Ord (ByteSlice n) where
 type SomeByteSlice = some (n :: Nat) | ByteSlice n
 
 -- | Linearly owned mutable byte buffer of exact length @n@.
+type role MByteBuffer nominal
 data MByteBuffer (n :: Nat) = UnsafeMkMByteBuffer !Int# !(MutableByteArray# RealWorld)
 
 -- | Return the byte length @n@ as a runtime 'Int' in O(1).

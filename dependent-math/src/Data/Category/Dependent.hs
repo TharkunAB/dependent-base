@@ -54,6 +54,9 @@ module Data.Category.Dependent (
     FmapOp,
     CompFun,
     IsFunctor (..),
+    CertifiedFunctor (..),
+    certifiedFmap,
+    certifiedToIsFunctor,
     IdentityF (..),
     mapIdentityF (..),
     FlipVec (..),
@@ -64,6 +67,12 @@ module Data.Category.Dependent (
     vecFunctor,
     pairFunctor,
     eitherFunctor,
+    certifiedIdentityFunctor,
+    certifiedMaybeFunctor,
+    certifiedListFunctor,
+    certifiedVecFunctor,
+    certifiedPairFunctor,
+    certifiedEitherFunctor,
     NtOp,
     IsNatTrans (..),
     IdNT,
@@ -105,7 +114,7 @@ import Data.List.Dependent.Properties (mapId)
 import Data.Maybe.Dependent (fmapMaybe (..), fmapMaybeId, listToMaybe (..), maybeToList (..))
 import Data.Nat.Dependent (LE (..), Nat (..))
 import Data.Tuple.Dependent (secondPair (..))
-import Data.Type.Equality.Dependent (U, cong, cong2, sym, trans, (:~:) (Refl))
+import Data.Type.Equality.Dependent (Inspect (..), U, cong, cong2, sym, trans, (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..), mapVec (..), toListVec (..))
 import Prelude (Either (..), Maybe (..))
 
@@ -368,6 +377,11 @@ instance (Category hom) => Category (Op hom) where
 -- | Product category of two hom families.
 type ProdCat :: forall {o1} {o2}. (o1 -> o1 -> Type) -> (o2 -> o2 -> Type) -> (o1, o2) -> (o1, o2) -> Type
 data ProdCat hom1 hom2 p q where
+    -- | Polymorphic identity morphism at any product object @p :: (o1, o2)@.
+    ProdId ::
+        forall {o1} {o2} {hom1 :: o1 -> o1 -> Type} {hom2 :: o2 -> o2 -> Type} {p :: (o1, o2)}.
+        ProdCat hom1 hom2 p p
+    -- | Paired morphism from @'(a1, a2)@ to @'(b1, b2)@.
     MkProdMor ::
         forall {o1} {o2} {hom1 :: o1 -> o1 -> Type} {hom2 :: o2 -> o2 -> Type} {a1 :: o1} {b1 :: o1} {a2 :: o2} {b2 :: o2}.
         hom1 a1 b1 ->
@@ -393,29 +407,43 @@ data ProdEq hom1 hom2 p q f g where
             {b1 :: o1}
             {a2 :: o2}
             {b2 :: o2}
-            {f1 :: hom1 a1 b1}
-            {g1 :: hom1 a1 b1}
-            {f2 :: hom2 a2 b2}
-            {g2 :: hom2 a2 b2}.
-        MorEq hom1 a1 b1 f1 g1 ->
-        MorEq hom2 a2 b2 f2 g2 ->
-        ProdEq hom1 hom2 '(a1, a2) '(b1, b2) (MkProdMor f1 f2) (MkProdMor g1 g2)
+            {f :: ProdCat hom1 hom2 '(a1, a2) '(b1, b2)}
+            {g :: ProdCat hom1 hom2 '(a1, a2) '(b1, b2)}.
+        MorEq hom1 a1 b1 (UnProd1 f) (UnProd1 g) ->
+        MorEq hom2 a2 b2 (UnProd2 f) (UnProd2 g) ->
+        ProdEq hom1 hom2 '(a1, a2) '(b1, b2) f g
 
 -- | First component of a product-category morphism.
-type family UnProd1 (f :: ProdCat hom1 hom2 '(a1, a2) '(b1, b2)) :: hom1 a1 b1 where
+type UnProd1 ::
+    forall {o1} {o2} {hom1 :: o1 -> o1 -> Type} {hom2 :: o2 -> o2 -> Type} {a1 :: o1} {a2 :: o2} {b1 :: o1} {b2 :: o2}.
+    ProdCat hom1 hom2 '(a1, a2) '(b1, b2) ->
+    hom1 a1 b1
+type family UnProd1 f where
+    UnProd1 (ProdId :: ProdCat hom1 _ '(a1, _) '(a1, _)) = IdMor hom1 a1
     UnProd1 (MkProdMor f1 _) = f1
 
 -- | Second component of a product-category morphism.
-type family UnProd2 (f :: ProdCat hom1 hom2 '(a1, a2) '(b1, b2)) :: hom2 a2 b2 where
+type UnProd2 ::
+    forall {o1} {o2} {hom1 :: o1 -> o1 -> Type} {hom2 :: o2 -> o2 -> Type} {a1 :: o1} {a2 :: o2} {b1 :: o1} {b2 :: o2}.
+    ProdCat hom1 hom2 '(a1, a2) '(b1, b2) ->
+    hom2 a2 b2
+type family UnProd2 f where
+    UnProd2 (ProdId :: ProdCat _ hom2 '(_, a2) '(_, a2)) = IdMor hom2 a2
     UnProd2 (MkProdMor _ f2) = f2
 
 type instance MorEq (ProdCat hom1 hom2) p q f g = ProdEq hom1 hom2 p q f g
-type instance IdMor (ProdCat hom1 hom2) '(a1, a2) = MkProdMor (IdMor hom1 a1) (IdMor hom2 a2)
+type instance IdMor (ProdCat hom1 hom2) p = ProdId
 type instance
     CompMor (ProdCat hom1 hom2) '(a1, a2) '(b1, b2) '(c1, c2) g f =
         MkProdMor
             (CompMor hom1 a1 b1 c1 (UnProd1 g) (UnProd1 f))
             (CompMor hom2 a2 b2 c2 (UnProd2 g) (UnProd2 f))
+
+instance (CategoryOps hom1, CategoryOps hom2) => CategoryOps (ProdCat hom1 hom2) where
+    idCat = ProdId
+    compCat ProdId f = f
+    compCat g ProdId = g
+    compCat (MkProdMor g1 g2) (MkProdMor f1 f2) = MkProdMor (compCat g1 f1) (compCat g2 f2)
 
 -- | Witness that morphisms @to@ and @from@ are mutual inverses in a 'Category'.
 type IsCatIso ::
@@ -461,7 +489,11 @@ type CompFun g h = \y -> g (h y)
 -- | Type-level functor mapping bridge for an endofunctor @f@.
 type family FmapOp (f :: Type -> Type) a b (h :: a %U -> b) (x :: f a) :: f b
 
--- | Verified endofunctor bundle on 'Hask' pairing runtime @fmap@ with its laws.
+{- | Endofunctor bundle on 'Hask' pairing a runtime mapper with laws stated over
+'FmapOp'. Note that 'MkIsFunctor' does not tie its runtime mapper argument to
+'FmapOp'; use 'CertifiedFunctor' when the runtime mapper itself must be
+witnessed equal to 'FmapOp' via 'Inspect'.
+-}
 data IsFunctor (f :: Type -> Type) where
     MkIsFunctor ::
         (forall a b. (a -> b) -> f a -> f b) ->
@@ -471,6 +503,39 @@ data IsFunctor (f :: Type -> Type) where
           FmapOp f a c (CompFun g h) x :~: FmapOp f b c g (FmapOp f a b h x)
         ) ->
         IsFunctor f
+
+{- | Certified endofunctor bundle on 'Hask' whose runtime mapper returns an
+'Inspect' witness tying every output directly to 'FmapOp', ensuring that the
+runtime function and the identity/composition laws govern the same operation.
+-}
+data CertifiedFunctor (f :: Type -> Type) where
+    MkCertifiedFunctor ::
+        ( forall a b.
+          foreach (h :: Hask a b) ->
+          foreach (x :: f a) ->
+          Inspect (FmapOp f a b (UnHask h) x)
+        ) ->
+        (forall a. foreach (x :: f a) -> FmapOp f a a id x :~: x) ->
+        ( forall a b c (g :: b %U -> c) (h :: a %U -> b).
+          foreach (x :: f a) ->
+          FmapOp f a c (CompFun g h) x :~: FmapOp f b c g (FmapOp f a b h x)
+        ) ->
+        CertifiedFunctor f
+
+-- | Run the certified functor mapper, discarding its 'Inspect' proof witness.
+certifiedFmap :: forall f a b. CertifiedFunctor f -> (a -> b) -> f a -> f b
+certifiedFmap (MkCertifiedFunctor eval _ _) h x =
+    let mh = MkHask h
+     in case eval mh x of
+            Reveal y Refl -> y
+
+-- | Downgrade a 'CertifiedFunctor' into an 'IsFunctor' bundle.
+certifiedToIsFunctor :: forall f. CertifiedFunctor f -> IsFunctor f
+certifiedToIsFunctor cf@(MkCertifiedFunctor _ lawId lawComp) =
+    MkIsFunctor
+        (certifiedFmap cf)
+        (\ @a -> lawId @a)
+        (\ @a @b @c @g @h -> lawComp @a @b @c @g @h)
 
 type instance FmapOp IdentityF a b h x = mapIdentityF h x
 
@@ -579,6 +644,54 @@ eitherFunctor :: forall e. IsFunctor (Either e)
 eitherFunctor =
     MkIsFunctor
         mapRight
+        mapRightId
+        (\ @a @b @c @g @h -> mapRightCompFun @e @a @b @c @g @h)
+
+-- | Certified functor bundle for 'IdentityF' tying runtime mapping to 'FmapOp'.
+certifiedIdentityFunctor :: CertifiedFunctor IdentityF
+certifiedIdentityFunctor =
+    MkCertifiedFunctor
+        (\(MkHask h) x -> Reveal (mapIdentityF h x) Refl)
+        identityFId
+        (\ @a @b @c @g @h -> identityFComp @a @b @c @g @h)
+
+-- | Certified functor bundle for 'Maybe' tying runtime mapping to 'FmapOp'.
+certifiedMaybeFunctor :: CertifiedFunctor Maybe
+certifiedMaybeFunctor =
+    MkCertifiedFunctor
+        (\(MkHask h) x -> Reveal (fmapMaybe h x) Refl)
+        fmapMaybeId
+        (\ @a @b @c @g @h -> fmapMaybeCompFun @a @b @c @g @h)
+
+-- | Certified functor bundle for lists '[]' tying runtime mapping to 'FmapOp'.
+certifiedListFunctor :: CertifiedFunctor []
+certifiedListFunctor =
+    MkCertifiedFunctor
+        (\(MkHask h) x -> Reveal (map h x) Refl)
+        mapId
+        (\ @a @b @c @g @h -> mapCompFun @a @b @c @g @h)
+
+-- | Certified functor bundle for @FlipVec n@ tying runtime mapping to 'FmapOp'.
+certifiedVecFunctor :: forall (n :: Nat). CertifiedFunctor (FlipVec n)
+certifiedVecFunctor =
+    MkCertifiedFunctor
+        (\(MkHask h) x -> Reveal (mapFlipVec h x) Refl)
+        (\v -> case v of MkFlipVec xs -> cong MkFlipVec (mapVecId xs))
+        (\ @a @b @c @g @h v -> case v of MkFlipVec xs -> cong MkFlipVec (mapVecCompFun @a @b @c @n @g @h xs))
+
+-- | Certified functor bundle for @((,) e)@ tying runtime mapping to 'FmapOp'.
+certifiedPairFunctor :: forall e. CertifiedFunctor ((,) e)
+certifiedPairFunctor =
+    MkCertifiedFunctor
+        (\(MkHask h) x -> Reveal (secondPair h x) Refl)
+        secondPairId
+        (\ @a @b @c @g @h -> secondPairCompFun @e @a @b @c @g @h)
+
+-- | Certified functor bundle for @(Either e)@ tying runtime mapping to 'FmapOp'.
+certifiedEitherFunctor :: forall e. CertifiedFunctor (Either e)
+certifiedEitherFunctor =
+    MkCertifiedFunctor
+        (\(MkHask h) x -> Reveal (mapRight h x) Refl)
         mapRightId
         (\ @a @b @c @g @h -> mapRightCompFun @e @a @b @c @g @h)
 

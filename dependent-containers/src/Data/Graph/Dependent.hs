@@ -47,7 +47,7 @@ module Data.Graph.Dependent (
     -- * Verified DAG topological-order and SCC condensation witnesses
     EdgeRankOrdered (..),
     SubRankOrdered (..),
-    TopOrder (..),
+    TopOrder,
     topOrderList,
     topOrderEdgeLt,
     topOrderPathLe,
@@ -596,8 +596,10 @@ assignOrderRanks n = go Zero (replicateVec @Nat n Zero)
     go _ acc [] = acc
     go idx acc (v : vs) = go (Succ idx) (updateAtVec v (const idx) acc) vs
 
-{- | Run Kahn's topological sort and constructively verify that every edge in
-@g@ strictly increases rank, returning a certified 'TopOrder' DAG witness.
+{- | Run Kahn's topological sort and constructively verify both that the vertex
+list is a valid permutation topological order ('isValidTopOrder') and that every
+edge in @g@ strictly increases rank, returning an abstract certified 'TopOrder'
+DAG witness.
 -}
 topSortGraphCertified ::
     foreach (n :: Nat) ->
@@ -607,12 +609,15 @@ topSortGraphCertified n g =
     case topSortGraph n g of
         Nothing -> Nothing
         Just ord ->
-            case assignOrderRanks n ord of
-                ranks -> case idThinReveal n of
-                    Reveal th Refl ->
-                        case checkSubRank ranks (renToSub th) g of
-                            Nothing -> Nothing
-                            Just proof -> Just (MkTopOrder ord ranks proof)
+            case isValidTopOrder n g ord of
+                False -> Nothing
+                True ->
+                    case assignOrderRanks n ord of
+                        ranks -> case idThinReveal n of
+                            Reveal th Refl ->
+                                case checkSubRank ranks (renToSub th) g of
+                                    Nothing -> Nothing
+                                    Just proof -> Just (MkTopOrder ord ranks proof)
 
 -- | Verified condensation DAG of the strongly connected components of a graph on @n@ vertices.
 data SccCondensation (n :: Nat) where

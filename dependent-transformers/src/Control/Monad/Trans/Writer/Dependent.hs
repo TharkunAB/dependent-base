@@ -145,7 +145,28 @@ instance LawfulMonoid Nat where
     wIdR = plusZero
     wAssoc = plusAssoc
 
--- | Accumulating writer monad transformer threading a monoidal log @w@ over monad @m@.
+{- Note [WriterT accumulator invariant and listen/pass]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+'WriterT w m a' stores an accumulator-passing function @w -> m (a, w)@ so that
+'tell' appends onto an incoming log without quadratic reassociation of 'mBind'.
+'MkWriterT' is exported so monad-transformer stack instances (such as
+@dependent-mtl@) can lift effects across 'WriterT'.
+
+Intended writer computations constructed via 'mPure', 'mBind', 'tLift', 'tell',
+'listen', and 'pass' satisfy the monoid-homomorphism invariant: running the
+action from incoming log @acc@ equals running it from 'wMempty' and left-
+prepending @acc@ onto the produced local log. 'listen' and 'pass' rely on this
+invariant by executing the subcomputation from 'wMempty' to isolate its local
+log before appending it onto @acc@. Arbitrary functions wrapped directly with
+'MkWriterT' that inspect the incoming prefix @acc@ break that invariant and can
+observe a different result under 'listen'.
+-}
+
+{- | Accumulating writer monad transformer threading a monoidal log @w@ over
+monad @m@. See @Note [WriterT accumulator invariant and listen/pass]@: writer
+computations are expected to depend on the incoming accumulator only by
+appending their local log on the right.
+-}
 data WriterT (w :: Type) (m :: Type -> Type) (a :: Type) = MkWriterT (w -> m (a, w))
 
 -- | Run a 'WriterT' computation starting from 'wMempty', returning @(result, log)@.
@@ -345,12 +366,19 @@ instance LawfulMonadTrans (WriterT w) where
 tell :: forall w m. (LawfulMonoid w, LawfulMonad m) => w -> WriterT w m ()
 tell w1 = MkWriterT (\acc -> mPure ((), wMappend acc w1))
 
--- | Run a 'WriterT' computation in isolation and expose its local log alongside its result.
+{- | Run a 'WriterT' computation from 'wMempty' to isolate its local log, return
+@(result, localLog)@, and append @localLog@ onto the incoming accumulator.
+Requires the computation to satisfy the writer accumulator invariant (as built
+from 'mPure', 'mBind', 'tLift', 'tell', 'listen', and 'pass').
+-}
 listen :: forall w m a. (LawfulMonoid w, LawfulMonad m) => WriterT w m a -> WriterT w m (a, w)
 listen (MkWriterT f) =
     MkWriterT (\acc -> mBind (f wMempty) (\(x, wLog) -> mPure ((x, wLog), wMappend acc wLog)))
 
--- | Run a 'WriterT' computation producing a log-transforming function and apply it to its local log.
+{- | Run a 'WriterT' computation from 'wMempty' to produce @(result, f)@ and a
+local log @wLog@, then append @f wLog@ onto the incoming accumulator.
+Requires the computation to satisfy the writer accumulator invariant.
+-}
 pass :: forall w m a. (LawfulMonoid w, LawfulMonad m) => WriterT w m (a, w -> w) -> WriterT w m a
 pass (MkWriterT f) =
     MkWriterT (\acc -> mBind (f wMempty) (\((x, g), wLog) -> mPure (x, wMappend acc (g wLog))))
