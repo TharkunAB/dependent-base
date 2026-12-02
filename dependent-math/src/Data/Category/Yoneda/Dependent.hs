@@ -76,6 +76,7 @@ module Data.Category.Yoneda.Dependent (
 ) where
 
 import Data.Category.Dependent (CompMor, IdMor, MorEq)
+import Data.Category.Dependent.Internal (revealPair)
 import Data.Category.Functor.Dependent (
     CatObj,
     Dict (..),
@@ -441,9 +442,6 @@ setoidDomObj d SetoidReaderJoin =
     case d of
         Dict -> case sExtraDict @t of
             Dict -> Dict
-
-revealPair :: forall {a} {b}. foreach (x :: a) -> foreach (y :: b) -> Inspect '(x, y)
-revealPair x y = Reveal (x, y) Refl
 
 revealSFPost ::
     forall {d :: Type} {a :: Type} {b :: Type}.

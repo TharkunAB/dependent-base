@@ -18,13 +18,14 @@ module Data.Category.Dependent.Internal (
     FlipVec (..),
     mapFlipVec (..),
     toListFlipVec (..),
+    revealPair,
 ) where
 
 import Data.Function.Dependent (id (..))
 import Data.Kind (Type)
 import Data.Nat.Dependent (LE (..), Nat (..))
 import Data.Nat.Dependent.Properties (leTrans)
-import Data.Type.Equality.Dependent ((:~:) (Refl))
+import Data.Type.Equality.Dependent (Inspect (Reveal), (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..), mapVec (..), toListVec (..))
 import Prelude ()
 
@@ -89,3 +90,11 @@ mapFlipVec f (MkFlipVec xs) = MkFlipVec (mapVec f xs)
 -- | Convert a 'FlipVec' to an ordinary list.
 toListFlipVec :: forall (n :: Nat) a. FlipVec n a -> [a]
 toListFlipVec (MkFlipVec xs) = toListVec xs
+
+-- | Pair two retained values together with a lazy 'Inspect' witness.
+revealPair ::
+    forall {a} {b}.
+    foreach (x :: a) ->
+    foreach (y :: b) ->
+    Inspect '(x, y)
+revealPair x y = Reveal (x, y) Refl

@@ -129,6 +129,7 @@ module Data.Category.Topos.Dependent (
 ) where
 
 import Data.Category.Dependent (CompMor, IdMor, MorEq)
+import Data.Category.Dependent.Internal (revealPair)
 import Data.Category.Functor.Dependent (
     CatObj,
     Dict (..),
@@ -139,6 +140,7 @@ import Data.Category.Functor.Dependent (
     PropagatesObj (..),
     compCongL,
     compCongR,
+    compStepL,
     (~==),
  )
 import Data.Category.Limits.Dependent (
@@ -215,22 +217,6 @@ withSetoidOp ::
     r
 withSetoidOp op k = case Reveal op Refl of
     Reveal op' Refl -> k (SetoidBase op') Refl
-
-compStepL ::
-    forall {obj} {hom :: obj -> obj -> Type} {a :: obj} {b :: obj} {c :: obj} {d :: obj}.
-    (GenCat hom, CatObj hom a, CatObj hom b, CatObj hom c, CatObj hom d) =>
-    foreach (p :: hom c d) ->
-    foreach (g :: hom b c) ->
-    foreach (f :: hom a b) ->
-    foreach (q :: hom b d) ->
-    foreach (r :: hom a d) ->
-    EqMor hom b d (CompMor hom b c d p g) q ->
-    EqMor hom a d (CompMor hom a b d q f) r ->
-    EqMor hom a d (CompMor hom a c d p (CompMor hom a b c g f)) r
-compStepL p g f q _ eq1 eq2 =
-    case compSpec @_ @hom p g of
-        Reveal pg Refl ->
-            eqSym (compAssocE p g f) ~== compCongL pg q f eq1 ~== eq2
 
 -- ---------------------------------------------------------------------------
 -- Monomorphisms
@@ -791,9 +777,6 @@ toposFstEval (x, _) = Reveal x Refl
 toposSndEval :: forall {a :: Type} {b :: Type}. foreach (p :: (a, b)) -> Inspect (SndP p)
 toposSndEval (_, y) = Reveal y Refl
 
-toposRevealPair :: forall {a :: Type} {b :: Type}. foreach (x :: a) -> foreach (y :: b) -> Inspect '(x, y)
-toposRevealPair x y = Reveal (x, y) Refl
-
 toposFstOp :: forall (a :: Type) (b :: Type). (IsSetoid a, IsSetoid b) => SetoidOp ToposFstTag (ProdSetoid a b) a
 toposFstOp = MkSetoidOp toposFstEval (\_ _ (MkEqS (MkProdSetoidEq ex _)) -> ex)
 
@@ -810,7 +793,7 @@ toposFanOp h1 h2 =
     MkSetoidOp
         ( \z -> case applySHSpec h1 z of
             Reveal x1 Refl -> case applySHSpec h2 z of
-                Reveal x2 Refl -> toposRevealPair x1 x2
+                Reveal x2 Refl -> revealPair x1 x2
         )
         (\z1 z2 eqZ -> MkEqS (MkProdSetoidEq (respectsSH h1 z1 z2 eqZ) (respectsSH h2 z1 z2 eqZ)))
 
@@ -954,8 +937,8 @@ setoidExpBetaAt ::
     EqS q (ApplySH toQM '(xW, aW)) w ->
     EqS b (ApplySH hM (ApplySH toQM '(xW, yW))) (ApplySH hM w)
 setoidExpBetaAt toQM hM xW yW aW w eqYA eqRound =
-    case toposRevealPair xW aW of
-        Reveal xaW Refl -> case toposRevealPair xW yW of
+    case revealPair xW aW of
+        Reveal xaW Refl -> case revealPair xW yW of
             Reveal xyW Refl -> case applySHSpec toQM xaW of
                 Reveal toQXA Refl -> case applySHSpec toQM xyW of
                     Reveal toQXY Refl ->
@@ -1009,7 +992,7 @@ setoidExpEta mq1 mq2 toQM Refl _ Refl v vProd (MkEqMor (MkSetoidHomEq eqTo1)) (M
                 MkEqS
                     ( MkExpElemEq
                         ( \y ->
-                            case toposRevealPair z y of
+                            case revealPair z y of
                                 Reveal zy Refl -> case applySHSpec toQM zy of
                                     Reveal w Refl -> case applySHSpec vProd w of
                                         Reveal pW Refl -> case pairView pW of
@@ -1120,7 +1103,7 @@ setoidExpMed (MkBinProduct _ _ prodEAUniv) prodXA@(MkBinProduct (Reveal mq1 Refl
                                                                                     eqRound w =
                                                                                         case applySHSpec mq1 w of
                                                                                             Reveal xW Refl -> case applySHSpec mq2 w of
-                                                                                                Reveal aW Refl -> case toposRevealPair xW aW of
+                                                                                                Reveal aW Refl -> case revealPair xW aW of
                                                                                                     Reveal xaW Refl -> case applySHSpec fromQ w of
                                                                                                         Reveal fPair Refl -> case pairView fPair of
                                                                                                             MkPairView _ _ Refl Refl Refl ->

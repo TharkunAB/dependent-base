@@ -113,11 +113,11 @@ module Data.Category.Limits.Dependent (
 
     -- * Concrete verified limits and colimits in the Peano preorder category
     natInitial,
-    minNat,
+    minNat (..),
     MinLeftLE,
     MinRightLE,
     natMeetProduct,
-    maxNat,
+    maxNat (..),
     MaxLeftLE,
     MaxRightLE,
     natJoinCoproduct,
@@ -130,6 +130,7 @@ import Data.Category.Adjunction.Dependent (
     adjunctionToHomAdj,
  )
 import Data.Category.Dependent (CompMor, IdMor, PreorderMor (..), ThinEq (..))
+import Data.Category.Dependent.Internal (revealPair)
 import Data.Category.Functor.Dependent (
     CatObj,
     CompF,
@@ -148,6 +149,7 @@ import Data.Category.Functor.Dependent (
     KnownPeano (..),
     compCongL,
     compCongR,
+    compStepL,
     evalHaskSpec,
     (~==),
  )
@@ -173,7 +175,7 @@ import Data.Category.Yoneda.Dependent (
  )
 import Data.Decision (Void, absurd)
 import Data.Kind (Type)
-import Data.Nat.Dependent (LE (..), Nat (..))
+import Data.Nat.Dependent (LE (..), Nat (..), maxNat (..), minNat (..))
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Type.Equality.Dependent (Inspect (..), cong2, (:~:) (Refl))
 import Prelude (Either (..))
@@ -192,21 +194,6 @@ constructive witnesses for runtime computation and equational reasoning.
 -- ---------------------------------------------------------------------------
 -- Equational composition helpers
 -- ---------------------------------------------------------------------------
-
-compStepL ::
-    forall {obj} {hom :: obj -> obj -> Type} {a :: obj} {b :: obj} {c :: obj} {d :: obj}.
-    (GenCat hom, CatObj hom a, CatObj hom b, CatObj hom c, CatObj hom d) =>
-    foreach (h :: hom c d) ->
-    foreach (g :: hom b c) ->
-    foreach (f :: hom a b) ->
-    foreach (m :: hom b d) ->
-    foreach (k :: hom a d) ->
-    EqMor hom b d (CompMor hom b c d h g) m ->
-    EqMor hom a d (CompMor hom a b d m f) k ->
-    EqMor hom a d (CompMor hom a c d h (CompMor hom a b c g f)) k
-compStepL h g f m _ eqHG eqMF =
-    case compSpec @_ @hom h g of
-        Reveal hg Refl -> eqSym (compAssocE h g f) ~== compCongL hg m f eqHG ~== eqMF
 
 compStepR ::
     forall {obj} {hom :: obj -> obj -> Type} {a :: obj} {b :: obj} {c :: obj} {d :: obj}.
@@ -2328,13 +2315,6 @@ setoidSndOp =
         setoidSndEval
         (\_ _ (MkEqS (MkProdSetoidEq _ ey)) -> ey)
 
-revealSetoidPair ::
-    forall {a :: Type} {b :: Type}.
-    foreach (x :: a) ->
-    foreach (y :: b) ->
-    Inspect '(x, y)
-revealSetoidPair x y = Reveal (x, y) Refl
-
 setoidFanOp ::
     forall (x :: Type) (a :: Type) (b :: Type).
     (IsSetoid x, IsSetoid a, IsSetoid b) =>
@@ -2345,7 +2325,7 @@ setoidFanOp h1 h2 =
     MkSetoidOp
         ( \z -> case applySHSpec h1 z of
             Reveal x1 Refl -> case applySHSpec h2 z of
-                Reveal x2 Refl -> revealSetoidPair x1 x2
+                Reveal x2 Refl -> revealPair x1 x2
         )
         (\z1 z2 eqZ -> MkEqS (MkProdSetoidEq (respectsSH h1 z1 z2 eqZ) (respectsSH h2 z1 z2 eqZ)))
 
@@ -2734,12 +2714,6 @@ natInitial =
                 (\_ -> MkEqMor MkThinEq)
         )
 
--- | Minimum (meet) of two Peano natural numbers.
-minNat :: Nat -> Nat -> Nat
-minNat Zero _ = Zero
-minNat (Succ _) Zero = Zero
-minNat (Succ m) (Succ n) = Succ (minNat m n)
-
 -- | Type-level proof of @minNat m n <= m@.
 type MinLeftLE :: forall (m :: Nat) -> forall (n :: Nat) -> LE (minNat m n) m
 type family MinLeftLE m n where
@@ -2815,12 +2789,6 @@ natMeetProduct =
         foreach (u :: PreorderMor LE x (minNat m n)) ->
         ProductMediator (PreorderMor LE) m n (minNat m n) (PreStep (MinLeftLE m n)) (PreStep (MinRightLE m n)) x f g
     go u = MkProductMediator (Reveal u Refl) (MkEqMor MkThinEq) (MkEqMor MkThinEq) (\_ _ _ -> MkEqMor MkThinEq)
-
--- | Maximum (join) of two Peano natural numbers.
-maxNat :: Nat -> Nat -> Nat
-maxNat Zero n = n
-maxNat (Succ m) Zero = Succ m
-maxNat (Succ m) (Succ n) = Succ (maxNat m n)
 
 -- | Type-level reflexivity of 'LE'.
 type LeReflTy :: forall (n :: Nat) -> LE n n

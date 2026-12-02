@@ -25,6 +25,7 @@ module Data.Category.Functor.Dependent (
     (~==),
     compCongL,
     compCongR,
+    compStepL,
 
     -- * Concrete setoid-enriched categories
     HaskCat (..),
@@ -279,6 +280,24 @@ compCongR ::
     EqMor hom a b f1 f2 ->
     EqMor hom a c (CompMor hom a b c g f1) (CompMor hom a b c g f2)
 compCongR g f1 f2 eqF = compCong g g f1 f2 eqRefl eqF
+
+{- | Left-associated composition step: from @h . g == m@ and @m . f == k@,
+derive @h . (g . f) == k@.
+-}
+compStepL ::
+    forall {obj} {hom :: obj -> obj -> Type} {a :: obj} {b :: obj} {c :: obj} {d :: obj}.
+    (GenCat hom, CatObj hom a, CatObj hom b, CatObj hom c, CatObj hom d) =>
+    foreach (h :: hom c d) ->
+    foreach (g :: hom b c) ->
+    foreach (f :: hom a b) ->
+    foreach (m :: hom b d) ->
+    foreach (k :: hom a d) ->
+    EqMor hom b d (CompMor hom b c d h g) m ->
+    EqMor hom a d (CompMor hom a b d m f) k ->
+    EqMor hom a d (CompMor hom a c d h (CompMor hom a b c g f)) k
+compStepL h g f m _ eqHG eqMF =
+    case compSpec @_ @hom h g of
+        Reveal hg Refl -> eqSym (compAssocE h g f) ~== compCongL hg m f eqHG ~== eqMF
 
 -- ---------------------------------------------------------------------------
 -- Concrete categories: HaskCat, Discrete, PreorderMor LE, OpCat, ProdCat

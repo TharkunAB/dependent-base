@@ -1,13 +1,14 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
+{-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
 
 module ToposLaws (checkToposTheory) where
 
-import Data.Category.Dependent (PreorderMor (..))
+import Data.Category.Dependent (CompMor, PreorderMor (..), ThinEq (..))
 import Data.Category.Functor.Dependent (
     Dict (..),
     EqMor (..),
@@ -36,14 +37,20 @@ import Data.Category.Limits.Dependent (
 import Data.Category.Sheaf.Dependent (
     AlexandrovTop,
     Amalgamation (..),
+    CovFamMem,
     DenseCovering (..),
     DenseWitness (..),
     EmptySieve,
     FactorsThrough (..),
+    GrothendieckPretopology (..),
     GrothendieckTopology (..),
+    InGenSieve (..),
+    IsCovFam,
     IsSeparated (..),
     IsSheaf (..),
     MaximalSieve,
+    PretopCovering (..),
+    PretopTag,
     Sh (..),
     Sieve (..),
     SieveEq (..),
@@ -60,6 +67,7 @@ import Data.Category.Sheaf.Dependent (
     everyPresheafIsAlexandrovSheaf,
     everyPresheafIsTrivialSheaf,
     maximalSieve,
+    pretopologyToTopology,
     principalSieve,
     principalSieveMemSelf,
     pullbackSieve,
@@ -157,6 +165,7 @@ import Data.Category.Yoneda.Dependent (
     YonedaObj,
     applySHSpec,
  )
+import Data.Decision (Void)
 import Data.Kind (Type)
 import Data.Nat.Dependent (LE (..), Nat (..))
 import Data.Sigma.Dependent (Sigma (Pair))
@@ -225,6 +234,93 @@ boolUnitFstOp =
     MkSetoidOp
         (\p -> boolUnitFstEval p)
         (\_ _ (MkEqS (MkProdSetoidEq eqB _)) -> eqB)
+
+-- Proper split monomorphism () -> Bool sending () to True, retracted by const ().
+data UnitTrueTag
+
+type instance
+    ApplySetoidTag UnitTrueTag (DiscreteSetoid ()) (DiscreteSetoid Bool) _ =
+        'True
+
+unitTrueOp :: SetoidOp UnitTrueTag (DiscreteSetoid ()) (DiscreteSetoid Bool)
+unitTrueOp =
+    MkSetoidOp
+        (\_ -> Reveal True Refl)
+        (\_ _ (MkEqS Refl) -> MkEqS Refl)
+
+data BoolConstUnitTag
+
+type instance
+    ApplySetoidTag BoolConstUnitTag (DiscreteSetoid Bool) (DiscreteSetoid ()) _ =
+        '()
+
+boolConstUnitOp :: SetoidOp BoolConstUnitTag (DiscreteSetoid Bool) (DiscreteSetoid ())
+boolConstUnitOp =
+    MkSetoidOp
+        (\_ -> Reveal () Refl)
+        (\_ _ (MkEqS Refl) -> MkEqS Refl)
+
+unitRefl :: foreach (u :: ()) -> '() :~: u
+unitRefl () = Refl
+
+data UnitFalseTag
+
+type instance
+    ApplySetoidTag UnitFalseTag (DiscreteSetoid ()) (DiscreteSetoid Bool) _ =
+        'False
+
+unitFalseOp :: SetoidOp UnitFalseTag (DiscreteSetoid ()) (DiscreteSetoid Bool)
+unitFalseOp =
+    MkSetoidOp
+        (\_ -> Reveal False Refl)
+        (\_ _ (MkEqS Refl) -> MkEqS Refl)
+
+-- Trivial pretopology whose sole eligible covering family on any object is MaximalFam.
+data TrivPretop
+data MaximalFam
+
+type instance CovFamMem MaximalFam (PreorderMor LE) c b u = ()
+type instance IsCovFam TrivPretop (PreorderMor LE) c famTag = (famTag :~: MaximalFam)
+
+trivPretopToTop :: GrothendieckTopology (PretopTag TrivPretop) (PreorderMor LE)
+trivPretopToTop =
+    pretopologyToTopology
+        ( MkGrothendieckPretopology
+            (MkPretopCovering @MaximalFam Refl (MkSieveSub (\_ _ -> ())))
+            ( \g _ (MkPretopCovering Refl (MkSieveSub sub)) ->
+                MkPretopCovering @MaximalFam
+                    Refl
+                    ( MkSieveSub
+                        ( \h _ ->
+                            case idSpec @_ @(PreorderMor LE) of
+                                Reveal idC Refl ->
+                                    case compSpec @_ @(PreorderMor LE) g h of
+                                        Reveal gh Refl -> sub gh (MkInGenSieve (Reveal idC Refl) () (Reveal gh Refl) (MkEqMor MkThinEq))
+                        )
+                    )
+            )
+            ( \_ (MkSieve rCong _) (MkPretopCovering Refl (MkSieveSub subS)) covR ->
+                MkPretopCovering @MaximalFam
+                    Refl
+                    ( MkSieveSub
+                        ( \f _ ->
+                            case idSpec @_ @(PreorderMor LE) of
+                                Reveal idC Refl ->
+                                    case covR f (subS f (MkInGenSieve (Reveal idC Refl) () (Reveal f Refl) (MkEqMor MkThinEq))) of
+                                        MkPretopCovering Refl (MkSieveSub subR) ->
+                                            case idSpec @_ @(PreorderMor LE) of
+                                                Reveal idA Refl ->
+                                                    case compSpec @_ @(PreorderMor LE) f idA of
+                                                        Reveal fId Refl ->
+                                                            rCong
+                                                                fId
+                                                                f
+                                                                (MkEqMor MkThinEq)
+                                                                (subR idA (MkInGenSieve (Reveal idA Refl) () (Reveal idA Refl) (MkEqMor MkThinEq)))
+                        )
+                    )
+            )
+        )
 
 -- ---------------------------------------------------------------------------
 -- 1. Sieves, topologies, and sites
@@ -476,6 +572,68 @@ checkSplitMonoHelper m Refl r Refl =
              in charOk && classOk
         )
 
+-- Proper split-mono inclusion () -> Bool (const True): verify True is in image,
+-- False is refuted outside image via the classifying pullback, and the pullback
+-- mediator factors and is unique.
+checkProperSplitMonoHelper ::
+    forall (opM :: SetoidOp UnitTrueTag (DiscreteSetoid ()) (DiscreteSetoid Bool))
+           (opR :: SetoidOp BoolConstUnitTag (DiscreteSetoid Bool) (DiscreteSetoid ()))
+           (opF :: SetoidOp UnitFalseTag (DiscreteSetoid ()) (DiscreteSetoid Bool)).
+    foreach (m :: SetoidHom (DiscreteSetoid ()) (DiscreteSetoid Bool)) ->
+    (m :~: SetoidBase opM) ->
+    foreach (r :: SetoidHom (DiscreteSetoid Bool) (DiscreteSetoid ())) ->
+    (r :~: SetoidBase opR) ->
+    foreach (fFalse :: SetoidHom (DiscreteSetoid ()) (DiscreteSetoid Bool)) ->
+    (fFalse :~: SetoidBase opF) ->
+    Bool
+checkProperSplitMonoHelper m Refl r Refl fFalse Refl =
+    withPropTrue
+        ( \ @trueM _ Refl trueEq ->
+            let sm :: SplitMono (DiscreteSetoid ()) (DiscreteSetoid Bool) m
+                sm = MkSplitMono (Reveal r Refl) (MkEqMor (MkSetoidHomEq (\u -> MkEqS (unitRefl u))))
+                classRes :: ClassifyResult SetoidHom (DiscreteSetoid ()) PropSetoid trueM (DiscreteSetoid ()) (DiscreteSetoid Bool) m
+                classRes = splitMonoClassify (\ @u -> trueEq @u) m sm
+             in case classRes of
+                    MkClassifyResult (Reveal chi Refl) (Reveal bangS Refl) pb uniqChi ->
+                        let -- Exercise the classifying pullback mediator on (m, bangS).
+                            pbMedOk =
+                                case pb of
+                                    MkPullback _ _ sq pbUniv ->
+                                        case pbUniv m bangS sq of
+                                            MkPullbackMediator (Reveal u Refl) eq1 eq2 uniqPb ->
+                                                let med1Ok = case eq1 of
+                                                        MkEqMor (MkSetoidHomEq h) -> case h () of MkEqS Refl -> True
+                                                    med2Ok = case eq2 of
+                                                        MkEqMor (MkSetoidHomEq h) -> case h () of MkEqS Refl -> True
+                                                    uniqPbOk = case uniqPb u eq1 eq2 of
+                                                        MkEqMor (MkSetoidHomEq h) -> case h () of MkEqS Refl -> True
+                                                 in med1Ok && med2Ok && uniqPbOk
+                            -- Refute False being classified as True: any square chi . fFalse == true . bangS
+                            -- factors fFalse through m, forcing True == False (Void).
+                            rejectFalse ::
+                                EqMor
+                                    SetoidHom
+                                    (DiscreteSetoid ())
+                                    PropSetoid
+                                    (CompMor SetoidHom (DiscreteSetoid ()) (DiscreteSetoid Bool) PropSetoid chi fFalse)
+                                    (CompMor SetoidHom (DiscreteSetoid ()) (DiscreteSetoid ()) PropSetoid trueM bangS) ->
+                                Void
+                            rejectFalse falseSq =
+                                case pb of
+                                    MkPullback _ _ _ pbUniv ->
+                                        case pbUniv fFalse bangS falseSq of
+                                            MkPullbackMediator _ (MkEqMor (MkSetoidHomEq eqMF)) _ _ ->
+                                                case eqMF () of
+                                                    MkEqS contra -> case contra of {}
+                            uniqChiOk =
+                                case uniqChi chi bangS pb of
+                                    MkEqMor (MkSetoidHomEq eqSelf) ->
+                                        case eqSelf True of
+                                            MkEqS (MkPropIff _ _) -> True
+                         in case rejectFalse of
+                                _ -> pbMedOk && uniqChiOk
+        )
+
 checkHeytingAndProp :: Bool
 checkHeytingAndProp =
     let bA = BLit True
@@ -518,8 +676,29 @@ checkHeytingAndProp =
                         boolUnitFstOp
                         (\r Refl -> checkSplitMonoHelper m Refl r Refl)
                 )
+        properSplitMonoOk =
+            withTestOp
+                unitTrueOp
+                ( \m Refl ->
+                    withTestOp
+                        boolConstUnitOp
+                        ( \r Refl ->
+                            withTestOp
+                                unitFalseOp
+                                (\fFalse Refl -> checkProperSplitMonoHelper m Refl r Refl fFalse Refl)
+                        )
+                )
+        pretopOk =
+            case trivPretopToTop of
+                MkGrothendieckTopology jMax _ _ _ ->
+                    case jMax @(Succ Zero) of
+                        MkPretopCovering Refl (MkSieveSub sub) ->
+                            case idSpec @_ @(PreorderMor LE) @(Succ Zero) of
+                                Reveal id1 Refl ->
+                                    case sub id1 (MkInGenSieve (Reveal id1 Refl) () (Reveal id1 Refl) (MkEqMor MkThinEq)) of
+                                        () -> True
         _ = (Dict :: Dict (BoolHeyting ~ BoolHeyting), Dict :: Dict (PropHeyting ~ PropHeyting), Dict :: Dict (PropSetoid ~ PropSetoid))
-     in bDecOk && bClassOk && bHeytingOk && pHeytingOk && splitMonoOk
+     in bDecOk && bClassOk && bHeytingOk && pHeytingOk && splitMonoOk && properSplitMonoOk && pretopOk
 
 -- ---------------------------------------------------------------------------
 -- 6. Elementary topos and internal logic on UnitCat
