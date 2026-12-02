@@ -523,14 +523,27 @@ main = do
     case Graph.topSortGraph (5 :: Nat) dag5 of
         Just order -> assertBool "graph dag5 valid topSort" (Graph.isValidTopOrder (5 :: Nat) dag5 order)
         Nothing -> error "expected valid topological sort for DAG"
+    case Graph.topSortGraphCertified (5 :: Nat) dag5 of
+        Just topOrd -> do
+            assertBool "graph dag5 certified topSort valid" (Graph.isValidTopOrder (5 :: Nat) dag5 (Graph.topOrderList topOrd))
+            case Graph.findPathGraph (5 :: Nat) dag5 v0 v1 of
+                Just (Graph.PathCons _ e01 Graph.PathNil) ->
+                    case Graph.findPathGraph (5 :: Nat) dag5 v1 v0 of
+                        Nothing -> pure ()
+                        Just back -> case Graph.topOrderNoCycle (5 :: Nat) topOrd v0 v1 e01 back of {}
+                _ -> error "expected direct edge v0 -> v1"
+        Nothing -> error "expected certified TopOrder for DAG"
     let cyc5 :: Graph.Graph (5 :: Nat)
         cyc5 = Graph.addEdgeGraph v4 v1 dag5
     assertBool "graph cyc5 hasCycle" (Graph.hasCycleGraph (5 :: Nat) cyc5)
     case Graph.topSortGraph (5 :: Nat) cyc5 of
         Nothing -> pure ()
         Just _ -> error "expected topSortGraph Nothing on cyclic graph"
+    case Graph.topSortGraphCertified (5 :: Nat) cyc5 of
+        Nothing -> pure ()
+        Just _ -> error "expected topSortGraphCertified Nothing on cyclic graph"
 
-    -- Kosaraju SCCs: cycle {v0, v1} -> cycle {v2, v3} -> sink {v4}
+    -- Kosaraju SCCs + verified condensation DAG
     let sccInput :: Graph.Graph (5 :: Nat)
         sccInput =
             Graph.fromEdgesGraph
@@ -544,6 +557,42 @@ main = do
             (c1 : c2 : c3 : []) -> size c1 == 2 && size c2 == 2 && size c3 == 1
             _ -> False
         )
+    case Graph.sccCondensationGraph (5 :: Nat) sccInput of
+        Just (Graph.MkSccCondensation k comps compOf condG condOrd) -> do
+            assertBool "scc condensation count == 3" (k == 3)
+            assertBool "scc condensation topOrder valid" (Graph.isValidTopOrder k condG (Graph.topOrderList condOrd))
+            assertBool "scc condensation v0 and v1 same comp" (lookupVec v0 compOf == lookupVec v1 compOf)
+            assertBool "scc condensation v2 and v3 same comp" (lookupVec v2 compOf == lookupVec v3 compOf)
+            assertBool "scc condensation v0 and v4 distinct comp" (not (lookupVec v0 compOf == lookupVec v4 compOf))
+            assertBool
+                "scc condensation non-empty first comp"
+                (case comps of VCons c0 _ -> not (size c0 == 0); VNil -> False)
+        Nothing -> error "expected verified SccCondensation"
+
+    -- Edge-labeled LabeledGraph + proof-producing BFS findLabeledPath & foldLabeledPath
+    let lg5 :: Graph.LabeledGraph (5 :: Nat) Int
+        lg5 =
+            Graph.addSymLabeledEdge
+                v2
+                v4
+                24
+                42
+                ( Graph.fromLabeledEdges
+                    (5 :: Nat)
+                    ((v0, v1, 10) : (v1, v2, 20) : (v2, v3, 30) : (v3, v4, 40) : [])
+                )
+    case Graph.findLabeledPath (5 :: Nat) lg5 v0 v4 of
+        Just lp -> do
+            assertBool "labeled BFS shortest length == 3" (Graph.lPathLength lp == 3)
+            assertBool "labeled BFS vertices" (Graph.lPathVertices v0 lp == (v0 : v1 : v2 : v4 : []))
+            assertBool "labeled BFS labels" (Graph.lPathLabels lp == (10 : 20 : 24 : []))
+            let folded :: Graph.LabeledPath lg5 v0 v4
+                folded = Graph.foldLabeledPath Graph.LPathNil Graph.lPathAppend (\_ mid lbl e -> Graph.lPathEdge mid lbl e) v0 lp
+            assertBool "foldLabeledPath length" (Graph.lPathLength folded == 3)
+        Nothing -> error "expected verified LabeledPath v0 -> v4"
+    case Graph.findLabeledPath (5 :: Nat) lg5 v4 v0 of
+        Nothing -> pure ()
+        Just _ -> error "expected no LabeledPath v4 -> v0"
 
     -- WeightedGraph + constructive Dijkstra shortest verified WeightedPath
     let wg5 :: Graph.WeightedGraph (5 :: Nat)
