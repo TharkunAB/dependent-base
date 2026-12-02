@@ -18,6 +18,7 @@ import Data.Lattice.FixedPoint.Dependent qualified as Lfp
 import Data.Lattice.Order.Dependent qualified as LatOrd
 import Data.List.Dependent (size (..))
 import Data.List.Dependent.All qualified as All
+import Data.List.Env.Dependent qualified as Env
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.List.Thinning.Dependent qualified as Thin
 import Data.Nat.Dependent (LE (..), Nat (..), maxNat (..), plus (..))
@@ -777,8 +778,51 @@ checkWellFounded =
             && accStepOk
             && invOk
 
+checkEnv :: Bool
+checkEnv =
+    let n1 = Succ Zero
+        n2 = Succ n1
+        v3 :: Vec Nat (Succ (Succ (Succ Zero)))
+        v3 = VCons Zero (VCons n1 (VCons n2 VNil))
+        th1 :: Thin.Thin (Succ (Succ Zero)) (Succ (Succ (Succ Zero)))
+        th1 = Thin.TDrop (Thin.TKeep (Thin.TKeep Thin.TNil))
+        th2 :: Thin.Thin (Succ Zero) (Succ (Succ Zero))
+        th2 = Thin.TKeep (Thin.TDrop Thin.TNil)
+        th3 :: Thin.Thin (Succ Zero) (Succ Zero)
+        th3 = Thin.idThin n1
+        s1 :: Env.Sub Fin (Succ (Succ Zero)) (Succ (Succ (Succ Zero)))
+        s1 = Env.renToSub th1
+        s2 :: Env.Sub Fin (Succ Zero) (Succ (Succ Zero))
+        s2 = Env.renToSub th2
+        s3 :: Env.Sub Fin (Succ Zero) (Succ Zero)
+        s3 = Env.idFinSub n1
+        vecOk =
+            (case Env.selectVecId v3 of Refl -> True)
+                && (case Env.selectVecComp th1 th2 v3 of Refl -> True)
+                && (case Env.lookupSelectVec th1 (FS FZ) v3 of Refl -> True)
+                && (case Env.selectVecMap (\x -> Succ x) th1 v3 of Refl -> True)
+                && Env.selectVec th1 v3 == VCons n1 (VCons n2 VNil)
+        subOk =
+            (case Env.selectSubId s1 of Refl -> True)
+                && (case Env.selectSubComp th2 th3 s1 of Refl -> True)
+                && (case Env.lookupSelectSub th2 FZ s1 of Refl -> True)
+                && (case Env.lookupMapSub (\x -> FS x) FZ s1 of Refl -> True)
+                && (case Env.mapSubSelect (\x -> FS x) th2 s1 of Refl -> True)
+                && (case Env.lookupRenToSub th1 (FS FZ) of Refl -> True)
+                && (case Env.lookupIdFinSub (Succ (Succ (Succ Zero))) (FS FZ) of Refl -> True)
+                && (case Env.lookupCompFinSub s1 s2 FZ of Refl -> True)
+                && (case Env.idFinSubL (Succ (Succ (Succ Zero))) s1 of Refl -> True)
+                && (case Env.idFinSubR (Succ (Succ Zero)) s1 of Refl -> True)
+                && (case Env.compFinSubAssoc s1 s2 s3 of Refl -> True)
+                && (case Env.renToSubComp th1 th2 of Refl -> True)
+                && Env.lookupSub FZ (Env.singleFinSub n2 (FS FZ :: Fin (Succ (Succ Zero)))) == FS FZ
+                && Env.lookupSub (FS FZ) (Env.liftFinSub s2) == FS FZ
+                && Env.lookupSub FZ (Env.tabulateSub n2 (\i -> i)) == FZ
+                && Env.lookupSub FZ (Env.compSub (\s i -> Env.lookupSub i s) s1 s2) == FS FZ
+     in vecOk && subOk
+
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder && checkWellFounded
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder && checkWellFounded && checkEnv
         then pure ()
         else fail "dependent-math test suite failed"
