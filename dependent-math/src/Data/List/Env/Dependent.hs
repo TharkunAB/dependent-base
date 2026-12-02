@@ -171,7 +171,7 @@ idSub ::
     (forall {k :: Nat}. Fin k -> t k) ->
     foreach (n :: Nat) ->
     Sub t n n
-idSub var n = thinToSub var (idThin n)
+idSub var n = tabulateSub n var
 
 -- | Weaken every target term in a substitution by one scope.
 weakenSub ::
