@@ -42,7 +42,6 @@ module Data.Tree.AVL.Dependent (
 ) where
 
 import Data.Kind (Type)
-import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
@@ -340,14 +339,16 @@ mapAVL _ ALeaf = ALeaf
 mapAVL f (ANode k0 bal v l r) =
     ANode k0 bal (f v) (mapAVL f l) (mapAVL f r)
 
--- | Collect the key-value entries of an AVL tree in ascending key order.
+-- | Collect the key-value entries of an AVL tree in ascending key order in linear time.
 toAscListAVL ::
     forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {h :: Nat} {v}.
     AVL cmp lo hi h v ->
     [(k, v)]
-toAscListAVL ALeaf = []
-toAscListAVL (ANode k0 _ v l r) =
-    toAscListAVL l ++ ((k0, v) : toAscListAVL r)
+toAscListAVL t = go t []
+  where
+    go :: forall {lo0 :: Ext k} {hi0 :: Ext k} {h0 :: Nat}. AVL cmp lo0 hi0 h0 v -> [(k, v)] -> [(k, v)]
+    go ALeaf rest = rest
+    go (ANode k0 _ v l r) rest = go l ((k0, v) : go r rest)
 
 -- | Height-erased ordered map backed by an intrinsically balanced 'AVL' tree.
 data AVLMap (cmp :: k %U -> k %U -> Ordering) (v :: Type) where

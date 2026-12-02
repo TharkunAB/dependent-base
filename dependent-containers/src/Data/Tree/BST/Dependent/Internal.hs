@@ -15,10 +15,10 @@ module Data.Tree.BST.Dependent.Internal (
     insertPlain (..),
     sizePlain (..),
     mapPlain (..),
+    toAscListPlainOnto (..),
     toAscListPlain (..),
 ) where
 
-import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Prelude (Eq, Maybe (..), Ordering (..), Show)
 
@@ -99,7 +99,11 @@ mapPlain :: forall k v w. (v -> w) -> PlainBST k v -> PlainBST k w
 mapPlain _ PLeaf = PLeaf
 mapPlain f (PNode k0 v l r) = PNode k0 (f v) (mapPlain f l) (mapPlain f r)
 
--- | Collect the key-value entries of a 'PlainBST' by in-order traversal.
+-- | Prepend the key-value entries of a 'PlainBST' in ascending order onto @rest@.
+toAscListPlainOnto :: forall k v. PlainBST k v -> [(k, v)] -> [(k, v)]
+toAscListPlainOnto PLeaf rest = rest
+toAscListPlainOnto (PNode k0 v l r) rest = toAscListPlainOnto l ((k0, v) : toAscListPlainOnto r rest)
+
+-- | Collect the key-value entries of a 'PlainBST' by linear in-order traversal.
 toAscListPlain :: forall k v. PlainBST k v -> [(k, v)]
-toAscListPlain PLeaf = []
-toAscListPlain (PNode k0 v l r) = toAscListPlain l ++ ((k0, v) : toAscListPlain r)
+toAscListPlain t = toAscListPlainOnto t []

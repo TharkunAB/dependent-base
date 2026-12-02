@@ -5,6 +5,10 @@
 
 {- | Intrinsically ordered finite sets ('Set') implemented as unit-valued maps
 over bound-indexed binary search trees.
+
+Operations that construct or modify sets ('insert', 'fromList') require an
+explicit 'IsTotalOrder' witness for @cmp@. Read-only queries ('member') assume
+@cmp@ satisfies the same strict total order laws.
 -}
 module Data.Set.Dependent (
     Set,
@@ -51,7 +55,7 @@ null = M.null
 size :: forall {k} {cmp :: k %U -> k %U -> Ordering}. Set cmp -> Nat
 size = M.size
 
--- | Test whether key @q@ belongs to a set.
+-- | Test whether key @q@ belongs to a set. Assumes @cmp@ is a strict total order.
 member ::
     forall {k}.
     foreach (cmp :: k -> k -> Ordering) ->
@@ -60,7 +64,7 @@ member ::
     Bool
 member = M.member
 
--- | Insert key @q@ into a set.
+-- | Insert key @q@ into a set using an 'IsTotalOrder' witness for @cmp@.
 insert ::
     forall {k}.
     foreach (cmp :: k -> k -> Ordering) ->
@@ -70,7 +74,7 @@ insert ::
     Set cmp
 insert cmp ord q s = M.insert cmp ord q () s
 
--- | Build a set from a list of elements.
+-- | Build a set from a list of elements using an 'IsTotalOrder' witness for @cmp@.
 fromList ::
     forall {k}.
     foreach (cmp :: k -> k -> Ordering) ->

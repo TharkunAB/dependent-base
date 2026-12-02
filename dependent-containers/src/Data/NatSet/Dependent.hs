@@ -6,8 +6,8 @@
 {-# LANGUAGE ListTuplePuns #-}
 
 {- | Verified sparse binary radix sets ('NatSet', 'PosSet') with O(log k)
-membership, insertion, deletion, union, intersection, and difference, together
-with full propositional set-algebra laws.
+membership, insertion, and deletion, and O(k) union, intersection, and
+difference, together with full propositional set-algebra laws.
 -}
 module Data.NatSet.Dependent (
     -- * Sparse binary radix set

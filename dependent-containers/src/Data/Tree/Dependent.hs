@@ -48,13 +48,14 @@ import Data.Decision (Dec (..), DecPred)
 import Data.Function.Dependent ((.))
 import Data.Kind (Type)
 import Data.List.Dependent (size (..))
-import Data.List.Dependent.Properties (lengthAppend)
 import Data.Nat.Dependent (plus (..))
-import Data.Nat.Dependent.Properties (congSucc)
+import Data.Nat.Dependent.Properties (congSucc, plusAssoc, plusZero)
 import Data.Tree.Dependent.Internal (
     Tree (..),
     flattenForest (..),
+    flattenForestOnto (..),
     flattenTree (..),
+    flattenTreeOnto (..),
     mapForest (..),
     mapTree (..),
     rootLabel (..),
@@ -62,7 +63,7 @@ import Data.Tree.Dependent.Internal (
     sizeTree (..),
     subForest (..),
  )
-import Data.Type.Equality.Dependent (cong2, trans, (:~:) (Refl))
+import Data.Type.Equality.Dependent (cong2, sym, trans, (:~:) (Refl))
 import Prelude (id (..))
 
 -- | Proof that predicate @p@ holds for every label in a rose tree.
@@ -199,17 +200,33 @@ decAnyForest decP (t : ts) = case decAnyTree decP t of
                     AnyForestThere pts -> notTs pts
                 )
 
+-- | Accumulator helper: prepending a flattened tree adds 'sizeTree' elements.
+sizeFlattenTreeOnto ::
+    forall a.
+    foreach (t :: Tree a) ->
+    foreach (rest :: [a]) ->
+    size (flattenTreeOnto t rest) :~: plus (sizeTree t) (size rest)
+sizeFlattenTreeOnto (Node _ ts) rest = congSucc (sizeFlattenForestOnto ts rest)
+
+-- | Accumulator helper: prepending a flattened forest adds 'sizeForest' elements.
+sizeFlattenForestOnto ::
+    forall a.
+    foreach (ts :: [Tree a]) ->
+    foreach (rest :: [a]) ->
+    size (flattenForestOnto ts rest) :~: plus (sizeForest ts) (size rest)
+sizeFlattenForestOnto [] _ = Refl
+sizeFlattenForestOnto (t : ts) rest =
+    case sizeFlattenTreeOnto t (flattenForestOnto ts rest) of
+        Refl -> case sizeFlattenForestOnto ts rest of
+            Refl -> sym (plusAssoc (sizeTree t) (sizeForest ts) (size rest))
+
 -- | Flattening a rose tree preserves its node count.
 sizeFlattenTree :: forall a. foreach (t :: Tree a) -> size (flattenTree t) :~: sizeTree t
-sizeFlattenTree (Node _ ts) = congSucc (sizeFlattenForest ts)
+sizeFlattenTree t = trans (sizeFlattenTreeOnto t []) (plusZero (sizeTree t))
 
 -- | Flattening a forest preserves its total node count.
 sizeFlattenForest :: forall a. foreach (ts :: [Tree a]) -> size (flattenForest ts) :~: sizeForest ts
-sizeFlattenForest [] = Refl
-sizeFlattenForest (t : ts) =
-    trans
-        (lengthAppend (flattenTree t) (flattenForest ts))
-        (cong2 plus (sizeFlattenTree t) (sizeFlattenForest ts))
+sizeFlattenForest ts = trans (sizeFlattenForestOnto ts []) (plusZero (sizeForest ts))
 
 -- | Mapping 'id' over a rose tree returns the same tree.
 mapTreeId :: forall a. foreach (t :: Tree a) -> mapTree id t :~: t

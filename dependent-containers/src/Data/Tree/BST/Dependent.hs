@@ -38,7 +38,6 @@ module Data.Tree.BST.Dependent (
 
 import Data.Decision (Not, absurd)
 import Data.Kind (Type)
-import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
@@ -158,13 +157,16 @@ mapBST ::
 mapBST _ Leaf = Leaf
 mapBST f (Node k0 v l r) = Node k0 (f v) (mapBST f l) (mapBST f r)
 
--- | Collect the key-value pairs of a 'BST' in ascending key order.
+-- | Collect the key-value pairs of a 'BST' in ascending key order in linear time.
 toAscListBST ::
     forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {v}.
     BST cmp lo hi v ->
     [(k, v)]
-toAscListBST Leaf = []
-toAscListBST (Node k0 v l r) = toAscListBST l ++ ((k0, v) : toAscListBST r)
+toAscListBST t = go t []
+  where
+    go :: forall {lo0 :: Ext k} {hi0 :: Ext k}. BST cmp lo0 hi0 v -> [(k, v)] -> [(k, v)]
+    go Leaf rest = rest
+    go (Node k0 v l r) rest = go l ((k0, v) : go r rest)
 
 -- | Erase the bound proofs of a 'BST' to obtain its 'PlainBST' functional model.
 toPlainBST ::

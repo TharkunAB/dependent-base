@@ -43,7 +43,6 @@ module Data.Tree.RedBlack.Dependent (
 ) where
 
 import Data.Kind (Type)
-import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
@@ -318,14 +317,21 @@ mapRB _ RBLeaf = RBLeaf
 mapRB f (RNode k0 v l r) = RNode k0 (f v) (mapRB f l) (mapRB f r)
 mapRB f (BNode k0 v l r) = BNode k0 (f v) (mapRB f l) (mapRB f r)
 
--- | Collect the key-value entries of a Red-Black tree in ascending key order.
+-- | Collect the key-value entries of a Red-Black tree in ascending key order in linear time.
 toAscListRB ::
     forall {k} {cmp :: k %U -> k %U -> Ordering} {lo :: Ext k} {hi :: Ext k} {c :: Color} {bh :: Nat} {v}.
     RB cmp lo hi c bh v ->
     [(k, v)]
-toAscListRB RBLeaf = []
-toAscListRB (RNode k0 v l r) = toAscListRB l ++ ((k0, v) : toAscListRB r)
-toAscListRB (BNode k0 v l r) = toAscListRB l ++ ((k0, v) : toAscListRB r)
+toAscListRB t = go t []
+  where
+    go ::
+        forall {lo0 :: Ext k} {hi0 :: Ext k} {c0 :: Color} {bh0 :: Nat}.
+        RB cmp lo0 hi0 c0 bh0 v ->
+        [(k, v)] ->
+        [(k, v)]
+    go RBLeaf rest = rest
+    go (RNode k0 v l r) rest = go l ((k0, v) : go r rest)
+    go (BNode k0 v l r) rest = go l ((k0, v) : go r rest)
 
 -- | Root-blackened, black-height-erased map backed by an intrinsically verified 'RB' tree.
 data RBMap (cmp :: k %U -> k %U -> Ordering) (v :: Type) where

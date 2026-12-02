@@ -5,6 +5,10 @@
 
 {- | Intrinsically ordered finite maps ('Map') backed by bound-indexed binary
 search trees ('BST').
+
+Operations that construct or modify maps ('insert', 'fromList') require an
+explicit 'IsTotalOrder' witness for @cmp@. Read-only queries ('lookup',
+'member') assume @cmp@ satisfies the same strict total order laws.
 -}
 module Data.Map.Dependent (
     -- * Map type
@@ -80,7 +84,7 @@ null = nullBST
 size :: forall {k} {cmp :: k %U -> k %U -> Ordering} {v}. Map cmp v -> Nat
 size = sizeBST
 
--- | Look up key @q@ in a map.
+-- | Look up key @q@ in a map. Assumes @cmp@ is a strict total order.
 lookup ::
     forall {k} {v}.
     foreach (cmp :: k -> k -> Ordering) ->
@@ -89,7 +93,7 @@ lookup ::
     Maybe v
 lookup = lookupBST
 
--- | Test whether key @q@ is present in a map.
+-- | Test whether key @q@ is present in a map. Assumes @cmp@ is a strict total order.
 member ::
     forall {k} {v}.
     foreach (cmp :: k -> k -> Ordering) ->
@@ -100,7 +104,7 @@ member cmp q m = case lookup cmp q m of
     Nothing -> False
     Just _ -> True
 
--- | Insert or update @(q, val)@ in a map.
+-- | Insert or update @(q, val)@ in a map using an 'IsTotalOrder' witness for @cmp@.
 insert ::
     forall {k} {v}.
     foreach (cmp :: k -> k -> Ordering) ->
@@ -111,7 +115,8 @@ insert ::
     Map cmp v
 insert cmp ord q val m = insertBST cmp ord q val m
 
--- | Build a map from a list of key-value pairs; later duplicates replace earlier ones.
+-- | Build a map from a list of key-value pairs using an 'IsTotalOrder' witness;
+-- later duplicates replace earlier ones.
 fromList ::
     forall {k} {v}.
     foreach (cmp :: k -> k -> Ordering) ->

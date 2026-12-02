@@ -55,7 +55,7 @@ import Data.Tree.Dependent (
     Tree (..),
     decAllTree,
     decAnyTree,
-    flattenTree,
+    flattenTree (..),
     mapTree,
     mapTreeCompose,
     mapTreeId,

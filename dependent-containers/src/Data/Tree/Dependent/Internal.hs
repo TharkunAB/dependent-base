@@ -9,13 +9,14 @@ module Data.Tree.Dependent.Internal (
     subForest (..),
     sizeTree (..),
     sizeForest (..),
+    flattenTreeOnto (..),
+    flattenForestOnto (..),
     flattenTree (..),
     flattenForest (..),
     mapTree (..),
     mapForest (..),
 ) where
 
-import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Prelude (Eq, Show)
 
@@ -40,14 +41,22 @@ sizeForest :: forall a. [Tree a] -> Nat
 sizeForest [] = Zero
 sizeForest (t : ts) = plus (sizeTree t) (sizeForest ts)
 
--- | List all labels of a rose tree in pre-order.
-flattenTree :: forall a. Tree a -> [a]
-flattenTree (Node x ts) = x : flattenForest ts
+-- | Prepend all labels of a rose tree in pre-order onto @rest@.
+flattenTreeOnto :: forall a. Tree a -> [a] -> [a]
+flattenTreeOnto (Node x ts) rest = x : flattenForestOnto ts rest
 
--- | List all labels of a forest in pre-order.
+-- | Prepend all labels of a forest in pre-order onto @rest@.
+flattenForestOnto :: forall a. [Tree a] -> [a] -> [a]
+flattenForestOnto [] rest = rest
+flattenForestOnto (t : ts) rest = flattenTreeOnto t (flattenForestOnto ts rest)
+
+-- | List all labels of a rose tree in pre-order in linear time.
+flattenTree :: forall a. Tree a -> [a]
+flattenTree t = flattenTreeOnto t []
+
+-- | List all labels of a forest in pre-order in linear time.
 flattenForest :: forall a. [Tree a] -> [a]
-flattenForest [] = []
-flattenForest (t : ts) = flattenTree t ++ flattenForest ts
+flattenForest ts = flattenForestOnto ts []
 
 -- | Map a function over every label in a rose tree.
 mapTree :: forall a b. (a -> b) -> Tree a -> Tree b

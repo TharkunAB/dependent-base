@@ -38,7 +38,7 @@ module Control.Concurrent.STM.TBQueue.Dependent (
 
 import Data.Decision (Dec (..))
 import Data.Kind (Type)
-import Data.List.Dependent ((++))
+import Data.List.Dependent (reverseShunt, (++))
 import Data.Nat.Dependent (LE (..), LTNat, Nat (..), plus (..))
 import Data.Nat.Dependent.Properties (plusSucc, plusZero)
 import Data.Nat.Order.Dependent (decLT, ltToLe)
@@ -138,7 +138,7 @@ peekBoundedQueue q =
 -- | Export all queued elements in FIFO order from oldest to newest.
 toListBoundedQueue :: forall {cap :: Nat} a. BoundedQueue cap a -> [a]
 toListBoundedQueue (MkBoundedQueue _ _ _ _ front back) =
-    toListVec front ++ toListVec (reverseVec back)
+    toListVec front ++ reverseShunt (toListVec back)
 
 -- | Capacity-indexed bounded FIFO transactional queue.
 data DTBQueue (cap :: Nat) (a :: Type) where
