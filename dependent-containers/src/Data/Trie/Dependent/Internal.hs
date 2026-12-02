@@ -33,7 +33,7 @@ module Data.Trie.Dependent.Internal (
     fromListTrie,
 ) where
 
-import Data.Nat.Dependent (Nat (..), plus)
+import Data.Nat.Dependent (Nat (..))
 import Data.Ord.Dependent (Ordering (..))
 import Prelude (Bool (..), Eq, Maybe (..), Show, map, (++))
 
@@ -199,15 +199,17 @@ subTrie cmp (c : cs) (MkTrie _ children) =
 
 -- | Count the total number of stored entries in a trie.
 sizeTrie :: Trie k v -> Nat
-sizeTrie (MkTrie mv children) =
-    let here = case mv of
-            Nothing -> Zero
-            Just _ -> Succ Zero
-     in plus here (sizeChildren children)
+sizeTrie trie = countTrie trie Zero
   where
-    sizeChildren :: [(k, Trie k v)] -> Nat
-    sizeChildren [] = Zero
-    sizeChildren ((_, child) : rest) = plus (sizeTrie child) (sizeChildren rest)
+    countTrie :: Trie k v -> Nat -> Nat
+    countTrie (MkTrie mv children) rest = case mv of
+        Nothing -> countChildren children rest
+        Just _ -> Succ (countChildren children rest)
+
+    countChildren :: [(k, Trie k v)] -> Nat -> Nat
+    countChildren [] rest = rest
+    countChildren ((_, child) : siblings) rest =
+        countTrie child (countChildren siblings rest)
 
 -- | Enumerate all @(key, value)@ pairs in ascending lexicographical key order.
 toAscListTrie :: Trie k v -> [([k], v)]
