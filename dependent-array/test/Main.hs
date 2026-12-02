@@ -12,19 +12,29 @@ import Data.Array.Dependent (
     appendArray,
     dropArray,
     foldlArray,
+    fromVec,
     fromVecArray,
+    fromVecArrayCertified,
     indexArray,
     indexArrayAt,
     indexArrayIx,
+    indexArraySpec,
+    indexFromVec,
+    indexMapArray,
+    indexUpdateArrayOther,
+    indexUpdateArraySame,
+    indexZipWithArray,
     ixToInt,
     lengthArray,
     mapArray,
     mkIx,
     replicateArray,
+    replicateArrayCertified,
     reverseArray,
     sliceArray,
     splitAtArray,
     tabulateArray,
+    tabulateArrayCertified,
     tabulateIxArray,
     takeArray,
     toListArray,
@@ -39,13 +49,14 @@ import Data.BitSet.Dependent qualified as BS
 import Data.Buffer.Linear.Dependent qualified as Buf
 import Data.ByteSlice.Dependent qualified as Bytes
 import Data.DisjointSet.Dependent qualified as DS
-import Data.Fin.Dependent (Fin (..))
+import Data.Fin.Dependent (Fin (..), finToNat (..))
 import Data.Linear.Dependent (Ur (..))
 import Data.Matrix.Dependent qualified as M
 import Data.Nat.Dependent (LE (..), LTNat, Nat (..), plus (..))
 import Data.RingBuffer.Dependent qualified as RB
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Text.UTF8.Dependent qualified as Utf8
+import Data.Type.Equality.Dependent (Inspect (..), (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
 import Data.Word (Word8)
 import Prelude
@@ -166,13 +177,36 @@ main = do
     assertBool "original unchanged after updateArray" (toListArray a0 == [40, 25, 30, 10])
     assertBool "foldlArray sum" (foldlArray (+) 0 a0 == 105)
 
-    -- Vec <-> Array round-trip
+    -- Vec <-> Array round-trip and audited equational specification laws
     let v0 :: Vec Int N4
         v0 = VCons 1 (VCons 2 (VCons 3 (VCons 4 VNil)))
     let av :: Array N4 Int
         av = fromVecArray (Succ (Succ (Succ (Succ Zero)))) v0
     assertBool "fromVecArray" (toListArray av == [1, 2, 3, 4])
+    assertBool "fromVec" (toListArray (fromVec v0) == [1, 2, 3, 4])
     assertBool "toVecArray" (toVecArray (Succ (Succ (Succ (Succ Zero)))) av == v0)
+    let vNat :: Vec Nat N4
+        vNat = VCons Zero (VCons (Succ Zero) (VCons (Succ (Succ Zero)) (VCons (Succ (Succ (Succ Zero))) VNil)))
+        aNat :: Array N4 Nat
+        aNat = fromVec vNat
+    case ( indexFromVec (FS FZ) v0
+         , indexMapArray (\x -> Succ x) (FS FZ) aNat
+         , indexZipWithArray (\x y -> plus x y) (FS FZ) aNat aNat
+         , indexUpdateArraySame (FS FZ) (99 :: Int) av
+         , indexUpdateArrayOther (FS FZ) (FS (FS FZ)) (\case {}) (99 :: Int) av
+         ) of
+        (Refl, Refl, Refl, Refl, Refl) -> pure ()
+    let arrIdx1 :: Fin N4
+        arrIdx1 = FS FZ
+    case fromVecArrayCertified (Succ (Succ (Succ (Succ Zero)))) v0 of
+        Pair arrF specF -> case indexArraySpec specF arrIdx1 of
+            Refl -> assertBool "fromVecArrayCertified" (indexArray arrIdx1 arrF == 2)
+    case replicateArrayCertified (Succ (Succ (Succ (Succ Zero)))) (7 :: Int) of
+        Pair arrR specR -> case indexArraySpec specR arrIdx1 of
+            Refl -> assertBool "replicateArrayCertified" (indexArray arrIdx1 arrR == 7)
+    case tabulateArrayCertified (Succ (Succ (Succ (Succ Zero)))) finToNat (\i -> Reveal (finToNat i) Refl) of
+        Pair arrT specT -> case indexArraySpec specT arrIdx1 of
+            Refl -> assertBool "tabulateArrayCertified" (indexArray arrIdx1 arrT == Succ Zero)
 
     -- Linear thaw + modifyIx + size + freeze
     let a1 =
