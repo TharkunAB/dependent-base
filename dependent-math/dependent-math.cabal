@@ -20,7 +20,12 @@ build-type: Simple
 library
   exposed-modules:
     Data.Algebra.Dependent
+    Data.Category.Adjunction.Dependent
     Data.Category.Dependent
+    Data.Category.Functor.Dependent
+    Data.Category.Limits.Dependent
+    Data.Category.Monad.Dependent
+    Data.Category.Yoneda.Dependent
     Data.Iso.Dependent
     Data.Lattice.FixedPoint.Dependent
     Data.Lattice.Order.Dependent
@@ -51,6 +56,7 @@ test-suite dependent-math-laws
   type: exitcode-stdio-1.0
   main-is: Main.hs
   other-modules:
+    CategoryLaws
     LatticeFixtures
 
   hs-source-dirs: test

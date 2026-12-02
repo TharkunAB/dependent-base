@@ -8,6 +8,7 @@
 
 module Main (main) where
 
+import CategoryLaws (checkCategoryTheory)
 import Data.Algebra.Dependent qualified as Alg
 import Data.Bool.Dependent ((||) (..))
 import Data.Category.Dependent qualified as Cat
@@ -825,6 +826,6 @@ checkEnv =
 
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder && checkWellFounded && checkEnv
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkCategoryTheory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder && checkWellFounded && checkEnv
         then pure ()
         else fail "dependent-math test suite failed"

@@ -37,6 +37,8 @@ module Data.Category.Dependent (
     Op (..),
     OpEq (..),
     ProdCat (..),
+    UnProd1,
+    UnProd2,
     ProdEq (..),
 
     -- * Categorical isomorphisms
@@ -399,9 +401,11 @@ data ProdEq hom1 hom2 p q f g where
         MorEq hom2 a2 b2 f2 g2 ->
         ProdEq hom1 hom2 '(a1, a2) '(b1, b2) (MkProdMor f1 f2) (MkProdMor g1 g2)
 
+-- | First component of a product-category morphism.
 type family UnProd1 (f :: ProdCat hom1 hom2 '(a1, a2) '(b1, b2)) :: hom1 a1 b1 where
     UnProd1 (MkProdMor f1 _) = f1
 
+-- | Second component of a product-category morphism.
 type family UnProd2 (f :: ProdCat hom1 hom2 '(a1, a2) '(b1, b2)) :: hom2 a2 b2 where
     UnProd2 (MkProdMor _ f2) = f2
 
