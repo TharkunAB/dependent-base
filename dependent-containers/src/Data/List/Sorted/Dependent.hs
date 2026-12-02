@@ -4,7 +4,6 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Comparator-polymorphic sortedness proofs ('Sorted'), permutation proofs
 ('Perm'), certified insertion sort ('insertSortSorted', 'insertSortPerm'), and

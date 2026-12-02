@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Certified rose trees ('Tree'), universal and existential tree predicates
 ('AllTree', 'AnyTree'), and verified size and functor laws.
@@ -49,7 +48,7 @@ import Data.Decision (Dec (..), DecPred)
 import Data.Function.Dependent ((.))
 import Data.Kind (Type)
 import Data.List.Dependent (size (..))
-import Data.List.Dependent.Properties (lengthAppendList)
+import Data.List.Dependent.Properties (lengthAppend)
 import Data.Nat.Dependent (plus (..))
 import Data.Nat.Dependent.Properties (congSucc)
 import Data.Tree.Dependent.Internal (
@@ -209,7 +208,7 @@ sizeFlattenForest :: forall a. foreach (ts :: [Tree a]) -> size (flattenForest t
 sizeFlattenForest [] = Refl
 sizeFlattenForest (t : ts) =
     trans
-        (lengthAppendList (flattenTree t) (flattenForest ts))
+        (lengthAppend (flattenTree t) (flattenForest ts))
         (cong2 plus (sizeFlattenTree t) (sizeFlattenForest ts))
 
 -- | Mapping 'id' over a rose tree returns the same tree.

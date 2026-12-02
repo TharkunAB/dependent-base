@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Size-indexed 2-3 finger trees ('Seq', 'FingerTree') following Hinze and
 Paterson, providing O(1) amortized cons/snoc and left/right views, total

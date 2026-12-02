@@ -2,7 +2,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Intrinsically ordered finite sets ('Set') implemented as unit-valued maps
 over bound-indexed binary search trees.

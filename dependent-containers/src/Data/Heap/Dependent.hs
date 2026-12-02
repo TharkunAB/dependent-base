@@ -4,7 +4,6 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Intrinsically min-heap-ordered and rank-balanced Leftist priority queues
 ('LeftistHeap', 'MinHeap') using zero-bit @(~) =>@ ordering and rank proofs,

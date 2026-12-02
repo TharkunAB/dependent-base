@@ -16,27 +16,8 @@ module Data.Maybe.Dependent.Internal (
     catMaybes (..),
 ) where
 
-import Prelude (Bool (..), Maybe (..))
-
--- | Eliminate a 'Maybe' value with a default and a handler for 'Just'.
-maybe :: forall a b. b -> (a -> b) -> Maybe a -> b
-maybe def _ Nothing = def
-maybe _ f (Just x) = f x
-
--- | Extract the payload of 'Just' or return the supplied default value.
-fromMaybe :: forall a. a -> Maybe a -> a
-fromMaybe def Nothing = def
-fromMaybe _ (Just x) = x
-
--- | Test whether a 'Maybe' value uses 'Just'.
-isJust :: forall a. Maybe a -> Bool
-isJust Nothing = False
-isJust (Just _) = True
-
--- | Test whether a 'Maybe' value is 'Nothing'.
-isNothing :: forall a. Maybe a -> Bool
-isNothing Nothing = True
-isNothing (Just _) = False
+import Data.Maybe (fromMaybe (..), isJust (..), isNothing (..), maybe (..))
+import Prelude (Maybe (..))
 
 -- | Apply a function to the payload of 'Just' and preserve 'Nothing'.
 fmapMaybe :: forall a b. (a -> b) -> Maybe a -> Maybe b

@@ -5,7 +5,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Lawful mtl-style reader capability class ('LawfulMonadReader') with
 verified algebraic laws ('mrLocalId', 'mrLocalComp', 'mrAskLocal',

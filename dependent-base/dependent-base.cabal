@@ -29,7 +29,6 @@ source-repository head
 library
   exposed-modules:
     Data.Bool.Dependent
-    Data.Char.Dependent
     Data.Decision
     Data.Either.Dependent
     Data.Exists.Dependent
@@ -52,18 +51,17 @@ library
     Prelude.Dependent
 
   other-modules:
-    Data.Char.Dependent.Internal.SimpleLowerCaseMapping
-    Data.Char.Dependent.Internal.SimpleTitleCaseMapping
-    Data.Char.Dependent.Internal.SimpleUpperCaseMapping
     Data.Either.Dependent.Internal
-    Data.List.NonEmpty.Dependent.Internal
     Data.Maybe.Dependent.Internal
     Data.Nat.Dependent.Internal
     Data.Tuple.Dependent.Internal
 
   hs-source-dirs: src
   default-language: GHC2024
-  ghc-options: -Wall
+  ghc-options:
+    -Wall
+    -fwrite-totality
+
   build-depends:
     base >=4.23 && <5,
     ghc-experimental >=10.100 && <10.101,

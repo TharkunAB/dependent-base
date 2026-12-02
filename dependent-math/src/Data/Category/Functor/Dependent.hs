@@ -8,7 +8,6 @@
 {-# LANGUAGE StandaloneKindSignatures #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | General setoid-enriched categories ('GenCat'), general functors
 ('GenFunctor'), full/faithful/essentially surjective predicates, general

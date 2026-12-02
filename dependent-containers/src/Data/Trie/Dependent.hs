@@ -2,7 +2,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Comparator-driven prefix tries ('Trie') keyed by @[k]@ with prefix
 subtrie queries ('subTrie', 'keysWithPrefixTrie'), pruning compaction

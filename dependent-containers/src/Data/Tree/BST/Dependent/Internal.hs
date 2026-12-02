@@ -1,6 +1,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 {- | Certified extended-key bounds ('Ext') and plain algebraic binary search
 tree operations ('PlainBST') for specification proofs.
@@ -18,7 +18,7 @@ module Data.Tree.BST.Dependent.Internal (
     toAscListPlain (..),
 ) where
 
-import Data.List.Dependent (append (..))
+import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Prelude (Eq, Maybe (..), Ordering (..), Show)
 
@@ -102,4 +102,4 @@ mapPlain f (PNode k0 v l r) = PNode k0 (f v) (mapPlain f l) (mapPlain f r)
 -- | Collect the key-value entries of a 'PlainBST' by in-order traversal.
 toAscListPlain :: forall k v. PlainBST k v -> [(k, v)]
 toAscListPlain PLeaf = []
-toAscListPlain (PNode k0 v l r) = append (toAscListPlain l) ((k0, v) : toAscListPlain r)
+toAscListPlain (PNode k0 v l r) = toAscListPlain l ++ ((k0, v) : toAscListPlain r)

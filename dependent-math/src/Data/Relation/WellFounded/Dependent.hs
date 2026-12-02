@@ -2,7 +2,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Well-founded relations via the accessibility predicate t'Acc', strong
 (course-of-values) induction on 'Nat' and arbitrary well-founded relations,

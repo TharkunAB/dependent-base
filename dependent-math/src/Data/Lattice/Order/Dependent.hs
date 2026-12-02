@@ -2,7 +2,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified join-semilattices, meet-semilattices, bounded lattices, ordered
 monoids, join/meet-induced partial orders, generic lattice theorems, and

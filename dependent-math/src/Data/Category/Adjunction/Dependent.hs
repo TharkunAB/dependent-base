@@ -8,7 +8,6 @@
 {-# LANGUAGE StandaloneKindSignatures #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Adjunctions ('Adjunction') via unit, counit, and triangle identities;
 natural hom-setoid bijections ('HomAdjunction'); two-way equivalence

@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified reader monad transformer ('ReaderT') with FunExt-free pointwise
 monad laws, transformer lifting laws, and Reader algebraic laws ('localId',

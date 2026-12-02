@@ -5,7 +5,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Lawful mtl-style state capability class ('LawfulMonadState') with
 verified Put-Get algebraic laws ('msPutPut', 'msPutGet', 'msGetPut',

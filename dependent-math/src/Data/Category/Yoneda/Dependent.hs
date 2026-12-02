@@ -8,7 +8,6 @@
 {-# LANGUAGE StandaloneKindSignatures #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Setoids ('IsSetoid', 'SetoidHom'), presheaves ('PSh'), representable
 presheaves ('YonedaObj'), the Yoneda embedding ('YonedaEmb'), the Yoneda Lemma

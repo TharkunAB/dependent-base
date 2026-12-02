@@ -33,36 +33,16 @@ module Data.Type.Equality.Dependent (
 
 import Data.Kind (Type)
 import Data.Type.Equality (
+    castWith,
+    gcastWith,
+    sym,
+    trans,
     (:~:) (..),
     (:~~:) (..),
     type (~),
  )
 import GHC.Matchability (M, Matchability (..), U)
 import Prelude ()
-
-{- Note [Direct Refl definitions for totality propagation]
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Combinators 'sym', 'trans', 'castWith', and 'gcastWith' are defined directly
-by pattern matching on 'Refl' instead of re-exporting from "Data.Type.Equality"
-so @-fwrite-totality@ certifies them total and propagates totality through
-'rewrite', 'withEquality', 'stepEq', '(===)', and downstream proofs.
--}
-
--- | Symmetry of propositional equality.
-sym :: forall {k} (a :: k) (b :: k). (a :~: b) -> (b :~: a)
-sym Refl = Refl
-
--- | Transitivity of propositional equality.
-trans :: forall {k} (a :: k) (b :: k) (c :: k). (a :~: b) -> (b :~: c) -> (a :~: c)
-trans Refl Refl = Refl
-
--- | Cast a value along a propositional equality between types.
-castWith :: forall (a :: Type) (b :: Type). (a :~: b) -> a -> b
-castWith Refl x = x
-
--- | Bring a propositional equality into scope as a nominal constraint.
-gcastWith :: forall {k} (a :: k) (b :: k) r. (a :~: b) -> ((a ~ b) => r) -> r
-gcastWith Refl x = x
 
 {- Note [Visible congruence and ASCII equational reasoning]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

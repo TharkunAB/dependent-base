@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Intrinsically bound-indexed, color-invariant, and black-height-balanced
 Red-Black trees ('RB') and root-blackened maps ('RBMap'). Every 'RB' node
@@ -44,7 +43,7 @@ module Data.Tree.RedBlack.Dependent (
 ) where
 
 import Data.Kind (Type)
-import Data.List.Dependent (append (..))
+import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
@@ -325,8 +324,8 @@ toAscListRB ::
     RB cmp lo hi c bh v ->
     [(k, v)]
 toAscListRB RBLeaf = []
-toAscListRB (RNode k0 v l r) = append (toAscListRB l) ((k0, v) : toAscListRB r)
-toAscListRB (BNode k0 v l r) = append (toAscListRB l) ((k0, v) : toAscListRB r)
+toAscListRB (RNode k0 v l r) = toAscListRB l ++ ((k0, v) : toAscListRB r)
+toAscListRB (BNode k0 v l r) = toAscListRB l ++ ((k0, v) : toAscListRB r)
 
 -- | Root-blackened, black-height-erased map backed by an intrinsically verified 'RB' tree.
 data RBMap (cmp :: k %U -> k %U -> Ordering) (v :: Type) where

@@ -1,6 +1,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 module LatticeFixtures (
     Tier (..),

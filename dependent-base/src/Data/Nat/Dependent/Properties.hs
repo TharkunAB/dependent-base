@@ -7,9 +7,7 @@ module Data.Nat.Dependent.Properties (
     congSucc,
     congFirst,
     succInjective,
-    eqSizeRefl,
     eqNatRefl,
-    eqNatReflEq,
     plusZero,
     plusSucc,
     plusAssoc,
@@ -35,7 +33,7 @@ module Data.Nat.Dependent.Properties (
 ) where
 
 import Data.Decision (Dec (No, Yes))
-import Data.Nat.Dependent (LE (..), Nat (..), compareNat (..), eqNat (..), eqSize (..), minus (..), mul (..), plus (..))
+import Data.Nat.Dependent (LE (..), Nat (..), compareNat (..), eqNat (..), minus (..), mul (..), plus (..))
 import Data.Ord.Dependent (flipOrdering (..))
 import Data.Type.Equality.Dependent (cong, sym, trans, (:~:) (Refl))
 import GHC.Matchability (U)
@@ -55,20 +53,10 @@ congFirst Refl = Refl
 succInjective :: forall {m :: Nat} {n :: Nat}. Succ m :~: Succ n -> m :~: n
 succInjective Refl = Refl
 
--- | Comparing any finite natural with itself yields 'True'.
-eqSizeRefl :: foreach (n :: Nat) -> eqSize n n :~: True
-eqSizeRefl Zero = Refl
-eqSizeRefl (Succ n) = eqSizeRefl n
-
--- | Compatibility alias for 'eqSizeRefl' (proves @eqSize n n :~: True@).
--- Use 'eqNatReflEq' when the proof goal has 'Data.Nat.Dependent.eqNat' at the head.
-eqNatRefl :: foreach (n :: Nat) -> eqSize n n :~: True
-eqNatRefl = eqSizeRefl
-
 -- | Comparing any finite natural with itself under 'eqNat' yields 'True'.
-eqNatReflEq :: foreach (n :: Nat) -> eqNat n n :~: True
-eqNatReflEq Zero = Refl
-eqNatReflEq (Succ n) = eqNatReflEq n
+eqNatRefl :: foreach (n :: Nat) -> eqNat n n :~: True
+eqNatRefl Zero = Refl
+eqNatRefl (Succ n) = eqNatRefl n
 
 -- | Right identity of 'plus'.
 plusZero :: foreach (m :: Nat) -> plus m Zero :~: m

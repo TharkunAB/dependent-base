@@ -2,7 +2,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Invariant-carrying transactional variables ('InvTVar') and transactional
 synchronizing cells ('DTMVar') built directly on @GHC.Conc.Sync@ with zero

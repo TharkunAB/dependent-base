@@ -43,7 +43,10 @@ library
 
   hs-source-dirs: src
   default-language: GHC2024
-  ghc-options: -Wall
+  ghc-options:
+    -Wall
+    -fwrite-totality
+
   build-depends:
     base >=4.23 && <5,
     dependent-base >=0.1 && <0.2,

@@ -1,5 +1,4 @@
 {-# LANGUAGE DependentTypes #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 -- | Certified 'Either' operations, involution proofs, and sum associativity.
 module Data.Either.Dependent (

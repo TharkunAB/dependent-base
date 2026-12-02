@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | 'Thin'-indexed environments ('selectVec') and scoped simultaneous
 substitutions ('Sub'), together with contravariant thinning laws, generic

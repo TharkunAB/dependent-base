@@ -1,5 +1,7 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE DependentTypes, NoListTuplePuns #-}
+-- Required at -O2: local 'insertBy' is used in a dependent type and triggers
+-- GHC-83605 when rewrite rules are enabled.
 {-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Clients of the comparison laws in "Data.Type.Ord.Dependent.Axioms": the

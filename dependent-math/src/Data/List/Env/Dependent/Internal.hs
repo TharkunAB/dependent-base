@@ -2,7 +2,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 {- | Certified operations for 'Thin'-indexed vector environments ('selectVec')
 and scoped simultaneous substitutions ('Sub', 'lookupSub', 'selectSub', 'mapSub',

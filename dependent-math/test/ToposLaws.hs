@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 module ToposLaws (checkToposTheory) where
 

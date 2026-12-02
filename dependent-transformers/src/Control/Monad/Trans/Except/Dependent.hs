@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified exception monad transformer ('ExceptT') with FunExt-free setoid
 monad laws, transformer lifting laws, and exception algebraic laws

@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Length-indexed purely functional Okasaki banker's double-ended queues
 ('Deque').
@@ -48,7 +47,7 @@ module Data.Deque.Dependent (
 ) where
 
 import Data.Kind (Type)
-import Data.List.Dependent (append, reverseShunt)
+import Data.List.Dependent (reverseShunt, (++))
 import Data.Nat.Dependent (Nat (..), natToInt, plus (..))
 import Data.Nat.Dependent.Properties (plusComm, plusSucc, plusZero)
 import Data.Sigma.Dependent (Sigma (Pair))
@@ -255,4 +254,4 @@ toListD :: forall {n :: Nat} a. Deque n a -> [a]
 toListD DEmpty = []
 toListD (DSingle x) = [x]
 toListD (DDeep _ _ front rear) =
-    append (toListVec front) (reverseShunt (toListVec rear))
+    toListVec front ++ reverseShunt (toListVec rear)

@@ -24,16 +24,9 @@ module Data.Bool.Dependent (
     deMorganOr,
 ) where
 
-import Data.Bool (Bool (..), not (..), otherwise, (&&) (..), (||) (..))
+import Data.Bool (Bool (..), bool (..), not (..), otherwise, (&&) (..), (||) (..))
 import Data.Type.Equality ((:~:) (Refl))
 import Prelude ()
-
-{- | Case analysis on a 'Bool': return the first value for 'False' and the
-second value for 'True'.
--}
-bool :: forall a. a -> a -> Bool -> a
-bool f _ False = f
-bool _ t True = t
 
 -- | Double negation returns the original 'Bool'.
 notInvolutive :: foreach (b :: Bool) -> not (not b) :~: b

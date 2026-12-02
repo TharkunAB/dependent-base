@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Intrinsically bound-indexed and height-balanced AVL trees ('AVL') and
 height-erased balanced maps ('AVLMap'). Every 'AVL' node enforces both the
@@ -43,7 +42,7 @@ module Data.Tree.AVL.Dependent (
 ) where
 
 import Data.Kind (Type)
-import Data.List.Dependent (append (..))
+import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
@@ -348,7 +347,7 @@ toAscListAVL ::
     [(k, v)]
 toAscListAVL ALeaf = []
 toAscListAVL (ANode k0 _ v l r) =
-    append (toAscListAVL l) ((k0, v) : toAscListAVL r)
+    toAscListAVL l ++ ((k0, v) : toAscListAVL r)
 
 -- | Height-erased ordered map backed by an intrinsically balanced 'AVL' tree.
 data AVLMap (cmp :: k %U -> k %U -> Ordering) (v :: Type) where

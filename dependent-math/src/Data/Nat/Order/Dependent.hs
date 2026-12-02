@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Peano natural number order algebra ('LE', 'LTNat'), constructive
 trichotomy ('Tri') and dichotomy ('Dich'), constructive apartness ('Neq'),

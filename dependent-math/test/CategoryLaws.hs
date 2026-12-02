@@ -6,7 +6,6 @@
 {-# LANGUAGE PolyKinds #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 module CategoryLaws (
     checkCategoryTheory,

@@ -5,7 +5,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Lawful mtl-style writer capability class ('LawfulMonadWriter') with
 verified algebraic laws ('mwTellMempty', 'mwTellAppend', 'mwListenPure',

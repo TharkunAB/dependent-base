@@ -8,7 +8,6 @@
 {-# LANGUAGE StandaloneKindSignatures #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Categorical monads ('CatMonad'), comonads ('CatComonad'), monoidal
 categories ('MonoidalCategory'), monoid objects ('MonoidObject'), the monoidal

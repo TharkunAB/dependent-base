@@ -2,7 +2,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Abstract Rewriting Systems (ARS): reflexive-transitive closure ('Star'),
 convertible closure ('Conv'), joinability ('Join'), deterministic normal-form

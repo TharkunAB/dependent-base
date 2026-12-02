@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 -- | Length, concatenation, functor, and reversal laws for ordinary lists.
 module Data.List.Dependent.Properties (
@@ -14,7 +13,6 @@ module Data.List.Dependent.Properties (
     mapCompose,
     mapAppend,
     lengthAppend,
-    lengthAppendList,
     lengthMap,
     lengthZip,
     lengthZipWith,
@@ -30,7 +28,6 @@ module Data.List.Dependent.Properties (
 
 import Data.Function.Dependent ((.))
 import Data.List.Dependent (
-    append (..),
     map,
     reverse,
     reverseShunt (..),
@@ -41,7 +38,7 @@ import Data.List.Dependent (
     zipWith,
     (++),
  )
-import Data.Nat.Dependent (Nat (..), minSize (..), plus (..))
+import Data.Nat.Dependent (Nat (..), minNat (..), plus (..))
 import Data.Nat.Dependent.Properties (congSucc, plusSucc, plusZero)
 import Data.Type.Equality.Dependent (cong, sym, trans, (:~:) (Refl))
 import GHC.Internal.List qualified as List
@@ -105,15 +102,6 @@ lengthAppend ::
 lengthAppend [] _ = Refl
 lengthAppend (_ : xs) ys = congSucc (lengthAppend xs ys)
 
--- | The length of 'append' is the sum of the input lengths.
-lengthAppendList ::
-    forall a.
-    foreach (xs :: [a]) ->
-    foreach (ys :: [a]) ->
-    size (append xs ys) :~: plus (size xs) (size ys)
-lengthAppendList [] _ = Refl
-lengthAppendList (_ : xs) ys = congSucc (lengthAppendList xs ys)
-
 -- | 'map' preserves the number of list cells.
 lengthMap ::
     forall a b.
@@ -129,7 +117,7 @@ lengthZip ::
     forall a b.
     foreach (xs :: [a]) ->
     foreach (ys :: [b]) ->
-    size (zip xs ys) :~: minSize (size xs) (size ys)
+    size (zip xs ys) :~: minNat (size xs) (size ys)
 lengthZip [] _ = Refl
 lengthZip (_ : _) [] = Refl
 lengthZip (_ : xs) (_ : ys) = case lengthZip xs ys of
@@ -141,7 +129,7 @@ lengthZipWith ::
     foreach (f :: a -> b -> c) ->
     foreach (xs :: [a]) ->
     foreach (ys :: [b]) ->
-    size (zipWith f xs ys) :~: minSize (size xs) (size ys)
+    size (zipWith f xs ys) :~: minNat (size xs) (size ys)
 lengthZipWith _ [] _ = Refl
 lengthZipWith _ (_ : _) [] = Refl
 lengthZipWith f (_ : xs) (_ : ys) = case lengthZipWith f xs ys of
@@ -154,20 +142,19 @@ lengthZipMap ::
     foreach (combine :: b -> c -> d) ->
     foreach (xs :: [a]) ->
     foreach (ys :: [c]) ->
-    size (zipWith combine (map pre xs) ys) :~: minSize (size xs) (size ys)
+    size (zipWith combine (map pre xs) ys) :~: minNat (size xs) (size ys)
 lengthZipMap _ _ [] _ = Refl
 lengthZipMap _ _ (_ : _) [] = Refl
 lengthZipMap pre combine (_ : xs) (_ : ys) = case lengthZipMap pre combine xs ys of
     Refl -> Refl
 
 -- | Mapping over 'zip' preserves the shorter input length.
-{-# NOINLINE lengthMapZip #-}
 lengthMapZip ::
     forall a b c.
     foreach (f :: (a, b) -> c) ->
     foreach (xs :: [a]) ->
     foreach (ys :: [b]) ->
-    size (map f (zip xs ys)) :~: minSize (size xs) (size ys)
+    size (map f (zip xs ys)) :~: minNat (size xs) (size ys)
 lengthMapZip f xs ys = case lengthMap f (zip xs ys) of
     Refl -> lengthZip xs ys
 
@@ -232,7 +219,7 @@ lengthTakeSize ::
     forall a.
     foreach (n :: Nat) ->
     foreach (xs :: [a]) ->
-    size (takeSize n xs) :~: minSize n (size xs)
+    size (takeSize n xs) :~: minNat n (size xs)
 lengthTakeSize Zero _ = Refl
 lengthTakeSize (Succ _) [] = Refl
 lengthTakeSize (Succ n) (_ : xs) = congSucc (lengthTakeSize n xs)

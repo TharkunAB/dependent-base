@@ -1,7 +1,7 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 -- | Certified categorical morphism and functor helpers.
 module Data.Category.Dependent.Internal (

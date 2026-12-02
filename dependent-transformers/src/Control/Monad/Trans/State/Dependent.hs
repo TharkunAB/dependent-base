@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified state monad transformer ('StateT') with FunExt-free pointwise
 monad laws, transformer lifting laws, and all four Put-Get algebraic laws

@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Setoid-enriched categorical foundations: pointwise function equality,
 categories ('Category'), categorical isomorphisms ('IsCatIso', 'HaskCatIso'),

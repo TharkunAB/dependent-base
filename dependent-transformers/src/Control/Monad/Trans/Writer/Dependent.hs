@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified accumulating writer monad transformer ('WriterT') parameterized by
 a lawful monoid ('LawfulMonoid'), with FunExt-free pointwise monad laws,

@@ -1,7 +1,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Retained-argument-friendly chaining combinators for 'Maybe', 'Either',
 'Sigma', 'Dec', and 'ExceptT'. These combinators flatten nested @case@ chains

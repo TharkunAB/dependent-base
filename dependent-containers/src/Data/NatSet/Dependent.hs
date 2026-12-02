@@ -4,7 +4,6 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified sparse binary radix sets ('NatSet', 'PosSet') with O(log k)
 membership, insertion, deletion, union, intersection, and difference, together

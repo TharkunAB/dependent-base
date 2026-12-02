@@ -4,7 +4,6 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Constructive finite-height Kleene and Knaster-Tarski fixed points
 ('leastPrefixedPoint', 'greatestPostfixedPoint') with slack-measure

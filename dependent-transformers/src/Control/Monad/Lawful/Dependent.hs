@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | FunExt-free setoid-enriched monad ('LawfulMonad') and monad transformer
 ('LawfulMonadTrans') law interfaces, together with canonical verified instances

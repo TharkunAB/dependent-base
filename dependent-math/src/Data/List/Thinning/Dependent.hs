@@ -5,7 +5,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Indexed list membership ('Lookup'), structural length ('Len'), indexed
 insertion ('Insert'), de Bruijn / simplicial coface shifting ('shiftVar') and

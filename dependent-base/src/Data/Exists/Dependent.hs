@@ -2,8 +2,9 @@
 {-# LANGUAGE ExplicitNamespaces #-}
 {-# LANGUAGE PatternSynonyms #-}
 
-{- | Erased existential packages ('Pack'), constraint pairing ('/\'), witness
-tokens t'Witness', and elimination combinators.
+{- | Compatibility re-export of "GHC.Exists": erased existential packages
+('Pack'), constraint pairing ('/\'), witness tokens t'Witness', and elimination
+combinators. New code should import "GHC.Exists" directly.
 -}
 module Data.Exists.Dependent (
     pattern Pack,

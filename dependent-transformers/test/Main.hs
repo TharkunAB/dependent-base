@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 module Main (main) where
 

@@ -5,7 +5,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Lawful mtl-style error capability class ('LawfulMonadError') with
 verified algebraic laws ('meThrowBind', 'meCatchPure', 'meCatchThrow',

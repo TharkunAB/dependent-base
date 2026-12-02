@@ -1,6 +1,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 -- | Certified additive slack lifting for finite-height fixed points over lists.
 module Data.Lattice.FixedPoint.Dependent.Internal (

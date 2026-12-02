@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Intrinsically bound-indexed binary search trees ('BST') paired with a
 promotable functional model ('PlainBST') and verified lookup specifications.
@@ -39,7 +38,7 @@ module Data.Tree.BST.Dependent (
 
 import Data.Decision (Not, absurd)
 import Data.Kind (Type)
-import Data.List.Dependent (append (..))
+import Data.List.Dependent ((++))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Ord.Dependent (Ordering (..))
 import Data.Relation.Dependent (IsTotalOrder (..), OrdW (..))
@@ -165,7 +164,7 @@ toAscListBST ::
     BST cmp lo hi v ->
     [(k, v)]
 toAscListBST Leaf = []
-toAscListBST (Node k0 v l r) = append (toAscListBST l) ((k0, v) : toAscListBST r)
+toAscListBST (Node k0 v l r) = toAscListBST l ++ ((k0, v) : toAscListBST r)
 
 -- | Erase the bound proofs of a 'BST' to obtain its 'PlainBST' functional model.
 toPlainBST ::

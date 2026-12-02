@@ -3,6 +3,8 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
+-- Required at -O2: SpecConstr rewrites 'thickFin' via SC:thickFin0 when
+-- rewrite rules are enabled, dropping its source-equation table.
 {-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
 
 {- | Certified de Bruijn shifting ('shiftVar'), thickening ('thick'), bounded

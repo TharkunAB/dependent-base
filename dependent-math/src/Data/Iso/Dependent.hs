@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Certified type isomorphisms ('Iso'), embeddings ('Embed'), logical
 equivalences t'Iff', structural congruences, and type-semiring bijections.

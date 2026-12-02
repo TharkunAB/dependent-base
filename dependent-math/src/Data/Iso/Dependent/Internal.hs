@@ -1,7 +1,7 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 -- | Certified helper maps for type-semiring isomorphisms and embeddings.
 module Data.Iso.Dependent.Internal (

@@ -8,7 +8,6 @@
 {-# LANGUAGE StandaloneKindSignatures #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Grothendieck sites, sieves, matching families, separated presheaves, and
 sheaves in Dependent Haskell: sieves ('Sieve') with maximal, empty, principal,

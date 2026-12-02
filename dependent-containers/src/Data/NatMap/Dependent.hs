@@ -4,7 +4,6 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified binary radix tries ('NatMap', 'PosMap') keyed by canonical binary
 naturals ('BinNat', 'Pos') with O(log k) bit-addressed lookup, insertion, and

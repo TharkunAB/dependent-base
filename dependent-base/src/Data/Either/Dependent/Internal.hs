@@ -15,22 +15,8 @@ module Data.Either.Dependent.Internal (
     assocEitherFrom (..),
 ) where
 
-import Prelude (Bool (..), Either (..))
-
--- | Eliminate an 'Either' sum with one handler for each branch.
-either :: forall a b c. (a -> c) -> (b -> c) -> Either a b -> c
-either f _ (Left x) = f x
-either _ g (Right y) = g y
-
--- | Test whether an 'Either' value uses 'Left'.
-isLeft :: forall a b. Either a b -> Bool
-isLeft (Left _) = True
-isLeft (Right _) = False
-
--- | Test whether an 'Either' value uses 'Right'.
-isRight :: forall a b. Either a b -> Bool
-isRight (Left _) = False
-isRight (Right _) = True
+import Data.Either (either (..), isLeft (..), isRight (..))
+import Prelude (Either (..))
 
 -- | Map independent functions over both branches of an 'Either' value.
 bimapEither :: forall a b c d. (a -> c) -> (b -> d) -> Either a b -> Either c d

@@ -1,6 +1,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 -- | Certified insertion and insertion sort helpers over ordinary lists.
 module Data.List.Sorted.Dependent.Internal (

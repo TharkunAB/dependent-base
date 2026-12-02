@@ -5,7 +5,10 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE OverloadedLabels #-}
 {-# LANGUAGE OverloadedRecordDot #-}
-{-# OPTIONS_GHC -Wno-missing-signatures -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -Wno-missing-signatures #-}
+-- Required at -O2: avoids a GHC desugarer panic (NativeLetAlias: unrecorded
+-- proof) on local let-aliases when rewrite rules are enabled.
+{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Dependent Haskell test client exercising every module of @dependent-base@
 and all dependent '(.)' ergonomics cases.
@@ -13,7 +16,7 @@ and all dependent '(.)' ergonomics cases.
 module DependentClient (checkDependentSuite, SizedVec (..)) where
 
 import Data.Bool.Dependent qualified as B
-import Data.Char.Dependent qualified as C
+import Data.Char (toLower (..), toTitle (..), toUpper (..))
 import Data.Decision qualified as D
 import Data.Either.Dependent qualified as E
 import Data.Exists.Dependent qualified as Ex
@@ -109,14 +112,14 @@ depSwapConcrete ::
     swap (swap (swap p)) :~: swap p
 depSwapConcrete p = (T.swapInvolutive . swap) p
 
--- The certified case mappings and pair functions reduce in types.
-depUpper :: C.toUpper 'a' :~: 'A'
+-- The base Unicode case mappings and pair functions reduce in types.
+depUpper :: toUpper 'a' :~: 'A'
 depUpper = Refl
 
-depLower :: C.toLower 'B' :~: 'b'
+depLower :: toLower 'B' :~: 'b'
 depLower = Refl
 
-depTitle :: C.toTitle 'c' :~: 'C'
+depTitle :: toTitle 'c' :~: 'C'
 depTitle = Refl
 
 depFst :: fst '(Zero, 'x') :~: Zero
@@ -478,5 +481,7 @@ checkDependentSuite =
             == "bc"
             && discardEvidence cPair
             == 42
+            && case (depUpper, depLower, depTitle, depFst, depSnd) of
+                (Refl, Refl, Refl, Refl, Refl) -> True
             && withEvidence cPair show
             == "42"

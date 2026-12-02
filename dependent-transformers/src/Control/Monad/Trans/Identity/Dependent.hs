@@ -4,7 +4,6 @@
 {-# LANGUAGE ListTuplePuns #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE UndecidableInstances #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Verified identity monad transformer ('IdentityT') preserving all
 'LawfulMonad' laws and satisfying both 'LawfulMonadTrans' lifting laws.

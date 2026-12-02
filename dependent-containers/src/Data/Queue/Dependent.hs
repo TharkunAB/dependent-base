@@ -3,7 +3,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Length-indexed purely functional Okasaki banker's queues ('Queue').
 
@@ -46,7 +45,7 @@ module Data.Queue.Dependent (
 
 import Data.Decision (Dec (..))
 import Data.Kind (Type)
-import Data.List.Dependent (append, reverseShunt)
+import Data.List.Dependent (reverseShunt, (++))
 import Data.Nat.Dependent (LE (..), Nat (..), natToInt, plus (..))
 import Data.Nat.Dependent.Properties (decLE, plusComm, plusSucc)
 import Data.Sigma.Dependent (Sigma (Pair))
@@ -193,4 +192,4 @@ fromListQ xs = case packListVec xs of
 -- | Export all queued elements into an ordinary list in FIFO order in O(n) time.
 toListQ :: forall {n :: Nat} a. Queue n a -> [a]
 toListQ (MkQueue _ _ _ front rear) =
-    append (toListVec front) (reverseShunt (toListVec rear))
+    toListVec front ++ reverseShunt (toListVec rear)

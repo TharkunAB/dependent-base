@@ -101,7 +101,6 @@ module Prelude.Dependent (
 
     -- * Lists and indexed list predicates
     size (..),
-    lengthNat,
     (++) (..),
     map (..),
     zip (..),
@@ -213,7 +212,7 @@ import Data.Function.Dependent (
     (.),
  )
 import Data.Kind (Type)
-import Data.List.Dependent (lengthNat, map (..), reverse (..), size, zip (..), zipWith (..), (++) (..))
+import Data.List.Dependent (map (..), reverse (..), size, zip (..), zipWith (..), (++) (..))
 import Data.List.Dependent.All (
     All (..),
     Any (..),

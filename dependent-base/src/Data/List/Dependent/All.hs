@@ -4,7 +4,6 @@
 {-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
 
 {- | Indexed universal ('All'), binary pointwise ('All2'), and existential
 ('Any') list predicates, typed context membership ('Elem'), positional list

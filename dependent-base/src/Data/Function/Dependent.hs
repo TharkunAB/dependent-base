@@ -16,6 +16,7 @@ module Data.Function.Dependent (
     on,
 ) where
 
+import Data.Function (on)
 import Data.Kind (Type)
 import GHC.Matchability (Matchability, U)
 import GHC.Sigma (Sigma (Pair))
@@ -118,10 +119,3 @@ flipDep ::
     foreach (x :: a) ->
     c x y
 flipDep f y x = f x y
-
-infixl 0 `on`
-
--- | Combine two inputs after projecting both through one function.
-on :: forall a b c. (b -> b -> c) -> (a -> b) -> a -> a -> c
-on combine project x y = combine (project x) (project y)
-{-# INLINE on #-}

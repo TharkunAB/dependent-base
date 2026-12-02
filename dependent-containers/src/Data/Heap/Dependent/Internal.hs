@@ -1,6 +1,6 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fwrite-source-equations -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 {- | Certified non-strict ordering predicate 'isNotGT' and Peano-rank order
 'leNatBool' for intrinsically verified leftist priority queues.

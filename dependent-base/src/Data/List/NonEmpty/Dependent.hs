@@ -1,16 +1,16 @@
 {-# LANGUAGE DependentTypes #-}
 {-# LANGUAGE ListTuplePuns #-}
-{-# OPTIONS_GHC -fno-enable-rewrite-rules #-}
+{-# OPTIONS_GHC -fwrite-source-equations #-}
 
 -- | Certified operations and algebraic laws for 'Data.List.NonEmpty.NonEmpty'.
 module Data.List.NonEmpty.Dependent (
     NonEmpty (..),
-    headNE (..),
-    tailNE (..),
+    head (..),
+    tail (..),
     sizeNE (..),
     toListNE (..),
     appendNE (..),
-    mapNE (..),
+    map (..),
     nonEmpty (..),
     neCong,
     sizeToListNE,
@@ -22,21 +22,29 @@ module Data.List.NonEmpty.Dependent (
 ) where
 
 import Data.Function.Dependent ((.))
-import Data.List.Dependent (append (..), size (..))
-import Data.List.Dependent.Properties (lengthAppendList, mapCompose, mapId)
-import Data.List.NonEmpty.Dependent.Internal (
-    NonEmpty (..),
-    appendNE (..),
-    headNE (..),
-    mapNE (..),
-    nonEmpty (..),
-    sizeNE (..),
-    tailNE (..),
-    toListNE (..),
- )
+import Data.List.Dependent (size (..), (++) (..))
+import Data.List.Dependent.Properties (appendAssoc, lengthAppend, mapCompose, mapId)
+import Data.List.NonEmpty (NonEmpty (..), head (..), map (..), tail (..))
 import Data.Nat.Dependent (Nat (..), plus (..))
 import Data.Type.Equality.Dependent (cong, cong2, (:~:) (Refl))
-import Prelude (Maybe (Just), id (..))
+import Prelude (Maybe (..), id (..))
+
+-- | Count the elements of a non-empty list as a Peano natural.
+sizeNE :: forall a. NonEmpty a -> Nat
+sizeNE (_ :| xs) = Succ (size xs)
+
+-- | Convert a non-empty list into an ordinary list.
+toListNE :: forall a. NonEmpty a -> [a]
+toListNE (x :| xs) = x : xs
+
+-- | Concatenate two non-empty lists.
+appendNE :: forall a. NonEmpty a -> NonEmpty a -> NonEmpty a
+appendNE (x :| xs) (y :| ys) = x :| (xs ++ (y : ys))
+
+-- | Construct a non-empty list from an ordinary list if it has a head.
+nonEmpty :: forall a. [a] -> Maybe (NonEmpty a)
+nonEmpty [] = Nothing
+nonEmpty (x : xs) = Just (x :| xs)
 
 -- | Congruence in the tail of '(:|)' at a fixed head element.
 neCong ::
@@ -45,15 +53,6 @@ neCong ::
     forall {xs :: [a]} {ys :: [a]}.
     xs :~: ys -> (x :| xs) :~: (x :| ys)
 neCong x eq = cong (x :|) eq
-
-appendListAssoc ::
-    forall a.
-    foreach (xs :: [a]) ->
-    foreach (ys :: [a]) ->
-    foreach (zs :: [a]) ->
-    append (append xs ys) zs :~: append xs (append ys zs)
-appendListAssoc [] _ _ = Refl
-appendListAssoc (x : xs) ys zs = cong (x :) (appendListAssoc xs ys zs)
 
 -- | Converting a non-empty list to a list preserves its length.
 sizeToListNE :: forall a. foreach (xs :: NonEmpty a) -> size (toListNE xs) :~: sizeNE xs
@@ -66,7 +65,7 @@ sizeAppendNE ::
     foreach (ys :: NonEmpty a) ->
     sizeNE (appendNE xs ys) :~: plus (sizeNE xs) (sizeNE ys)
 sizeAppendNE (_ :| xs) (y :| ys) =
-    cong Succ (lengthAppendList xs (y : ys))
+    cong Succ (lengthAppend xs (y : ys))
 
 -- | Concatenation of non-empty lists is associative.
 appendAssocNE ::
@@ -76,19 +75,19 @@ appendAssocNE ::
     foreach (zs :: NonEmpty a) ->
     appendNE (appendNE xs ys) zs :~: appendNE xs (appendNE ys zs)
 appendAssocNE (x :| xs) (y :| ys) (z :| zs) =
-    neCong x (appendListAssoc xs (y : ys) (z : zs))
+    neCong x (appendAssoc xs (y : ys) (z : zs))
 
 -- | Mapping 'id' over a non-empty list returns the input.
-mapIdNE :: forall a. foreach (xs :: NonEmpty a) -> mapNE id xs :~: xs
+mapIdNE :: forall a. foreach (xs :: NonEmpty a) -> map id xs :~: xs
 mapIdNE (x :| xs) = neCong x (mapId xs)
 
--- | Mapping a composed function over a non-empty list agrees with sequential 'mapNE'.
+-- | Mapping a composed function over a non-empty list agrees with sequential 'map'.
 mapComposeNE ::
     forall a b c.
     foreach (g :: b -> c) ->
     foreach (f :: a -> b) ->
     foreach (xs :: NonEmpty a) ->
-    mapNE (g . f) xs :~: mapNE g (mapNE f xs)
+    map (g . f) xs :~: map g (map f xs)
 mapComposeNE g f (_ :| xs) = cong2 (:|) Refl (mapCompose g f xs)
 
 -- | Converting a non-empty list to a list and back recovers 'Just' the input.

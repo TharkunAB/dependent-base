@@ -5,9 +5,7 @@
 -- | Certified total operations on ordinary Haskell lists.
 module Data.List.Dependent (
     size (..),
-    lengthNat,
     (++) (..),
-    append (..),
     map (..),
     List.foldr (..),
     zip (..),
@@ -26,15 +24,6 @@ import Prelude (map, reverse, zip, zipWith, (++))
 size :: forall a. [a] -> Nat
 size [] = Zero
 size (_ : xs) = Succ (size xs)
-
--- | Count the cells of a list as a Peano natural (synonym for 'size').
-lengthNat :: forall a. [a] -> Nat
-lengthNat = size
-
--- | Concatenate two lists by structural recursion on the left list.
-append :: forall a. [a] -> [a] -> [a]
-append [] ys = ys
-append (x : xs) ys = x : append xs ys
 
 -- | Reverse a list onto an accumulator by structural recursion.
 shunt :: forall a. [a] -> [a] -> [a]
