@@ -22,25 +22,35 @@ module Data.NatMap.Dependent (
     posSuccNat,
     binSuccNat,
     binNatRoundTrip,
+    natToBinInj,
 
     -- * Sparse binary radix trie
     PosMap (..),
     NatMap (..),
     emptyNatMap (..),
+    unionMaybe (..),
     lookupPos (..),
     insertPos (..),
     deletePos (..),
+    adjustPos (..),
+    unionWithPos (..),
     mapPosMap (..),
     sizePosMap (..),
+    foldrWithKeyPos,
     lookupBin (..),
     insertBin (..),
     deleteBin (..),
+    adjustBin (..),
     mapNatMap (..),
     sizeNatMap (..),
-    lookupNat,
+    foldrWithKeyBin,
+    lookupNat (..),
     memberNat,
-    insertNat,
-    deleteNat,
+    insertNat (..),
+    deleteNat (..),
+    adjustNat (..),
+    unionWithNat (..),
+    foldrWithKeyNat,
     fromListNat,
 
     -- * Verified lookup specification laws
@@ -50,13 +60,28 @@ module Data.NatMap.Dependent (
     lookupPosInsertOther,
     lookupPosDeleteSame,
     lookupPosDeleteOther,
+    lookupPosAdjustSame,
+    lookupPosAdjustOther,
+    lookupPosUnionWith,
     lookupPosMap,
     lookupBinEmpty,
     lookupBinInsertSame,
     lookupBinInsertOther,
     lookupBinDeleteSame,
     lookupBinDeleteOther,
+    lookupBinAdjustSame,
+    lookupBinAdjustOther,
+    lookupBinUnionWith,
     lookupBinMap,
+    lookupNatEmpty,
+    lookupNatInsertSame,
+    lookupNatInsertOther,
+    lookupNatDeleteSame,
+    lookupNatDeleteOther,
+    lookupNatAdjustSame,
+    lookupNatAdjustOther,
+    lookupNatUnionWith,
+    lookupNatMap,
 ) where
 
 import Data.Decision (Not, absurd)
@@ -68,13 +93,22 @@ import Data.NatMap.Dependent.Internal (
     NatMap (..),
     Pos (..),
     PosMap (..),
+    adjustBin (..),
+    adjustNat (..),
+    adjustPos (..),
     binToNat (..),
     deleteBin (..),
+    deleteNat (..),
     deletePos (..),
     emptyNatMap (..),
+    foldrWithKeyBin,
+    foldrWithKeyNat,
+    foldrWithKeyPos,
     insertBin (..),
+    insertNat (..),
     insertPos (..),
     lookupBin (..),
+    lookupNat (..),
     lookupPos (..),
     mapNatMap (..),
     mapPosMap (..),
@@ -85,8 +119,11 @@ import Data.NatMap.Dependent.Internal (
     sizePosMap (..),
     succBin (..),
     succPos (..),
+    unionMaybe (..),
+    unionWithNat (..),
+    unionWithPos (..),
  )
-import Data.Type.Equality.Dependent (cong, cong2, trans, (:~:) (Refl))
+import Data.Type.Equality.Dependent (Inspect (..), cong, cong2, sym, trans, (:~:) (Refl))
 import Prelude (Bool (..), Maybe (..))
 
 -- | Incrementing a 'Pos' adds one to its 'Nat' value.
@@ -109,23 +146,20 @@ binNatRoundTrip Zero = Refl
 binNatRoundTrip (Succ n) =
     trans (binSuccNat (natToBin n)) (congSucc (binNatRoundTrip n))
 
--- | Look up a Peano 'Nat' key in a 'NatMap'.
-lookupNat :: forall v. Nat -> NatMap v -> Maybe v
-lookupNat n m = lookupBin (natToBin n) m
+-- | 'natToBin' is injective.
+natToBinInj ::
+    foreach (m :: Nat) ->
+    foreach (n :: Nat) ->
+    natToBin m :~: natToBin n ->
+    m :~: n
+natToBinInj m n eq =
+    trans (sym (binNatRoundTrip m)) (trans (cong binToNat eq) (binNatRoundTrip n))
 
 -- | Test whether a Peano 'Nat' key belongs to a 'NatMap'.
 memberNat :: forall v. Nat -> NatMap v -> Bool
 memberNat n m = case lookupNat n m of
     Nothing -> False
     Just _ -> True
-
--- | Insert or update a Peano 'Nat' key in a 'NatMap'.
-insertNat :: forall v. Nat -> v -> NatMap v -> NatMap v
-insertNat n val m = insertBin (natToBin n) val m
-
--- | Delete a Peano 'Nat' key from a 'NatMap'.
-deleteNat :: forall v. Nat -> NatMap v -> NatMap v
-deleteNat n m = deleteBin (natToBin n) m
 
 -- | Build a 'NatMap' from a list of @(Nat, v)@ pairs; later duplicates overwrite earlier ones.
 fromListNat :: forall v. [(Nat, v)] -> NatMap v
@@ -352,3 +386,213 @@ lookupBinMap f k m = case m of
     MkNatMap _ pm -> case k of
         BZero -> Refl
         BPos p -> lookupPosMap f p pm
+
+-- | Adjusting a positive key applies @f@ to the stored value (if any) at that key.
+lookupPosAdjustSame ::
+    forall v.
+    foreach (f :: v -> v) ->
+    foreach (p :: Pos) ->
+    foreach (m :: PosMap v) ->
+    lookupPos p (adjustPos f p m) :~: fmapMaybe f (lookupPos p m)
+lookupPosAdjustSame f p m = case m of
+    PEmpty -> Refl
+    PNode _ l r -> case p of
+        POne -> Refl
+        PX0 p' -> lookupPosAdjustSame f p' l
+        PX1 p' -> lookupPosAdjustSame f p' r
+
+-- | Adjusting a positive key leaves lookups at distinct positive keys unchanged.
+lookupPosAdjustOther ::
+    forall v.
+    foreach (f :: v -> v) ->
+    foreach (q :: Pos) ->
+    foreach (p :: Pos) ->
+    Not (q :~: p) ->
+    foreach (m :: PosMap v) ->
+    lookupPos q (adjustPos f p m) :~: lookupPos q m
+lookupPosAdjustOther f q p neq m = case m of
+    PEmpty -> Refl
+    PNode _ l r -> case p of
+        POne -> case q of
+            POne -> absurd (neq Refl)
+            PX0 _ -> Refl
+            PX1 _ -> Refl
+        PX0 p' -> case q of
+            POne -> Refl
+            PX0 q' -> lookupPosAdjustOther f q' p' (\eq -> neq (cong PX0 eq)) l
+            PX1 _ -> Refl
+        PX1 p' -> case q of
+            POne -> Refl
+            PX0 _ -> Refl
+            PX1 q' -> lookupPosAdjustOther f q' p' (\eq -> neq (cong PX1 eq)) r
+
+unionMaybeNothingR ::
+    forall v.
+    foreach (f :: v -> v -> v) ->
+    foreach (mx :: Maybe v) ->
+    unionMaybe f mx Nothing :~: mx
+unionMaybeNothingR _ Nothing = Refl
+unionMaybeNothingR _ (Just _) = Refl
+
+-- | Looking up a positive key in a union combines both lookups with 'unionMaybe'.
+lookupPosUnionWith ::
+    forall v.
+    foreach (f :: v -> v -> v) ->
+    foreach (p :: Pos) ->
+    foreach (m1 :: PosMap v) ->
+    foreach (m2 :: PosMap v) ->
+    lookupPos p (unionWithPos f m1 m2) :~: unionMaybe f (lookupPos p m1) (lookupPos p m2)
+lookupPosUnionWith f p m1 m2 = case m1 of
+    PEmpty -> Refl
+    PNode mv1 l1 r1 -> case m2 of
+        PEmpty -> case p of
+            POne -> sym (unionMaybeNothingR f mv1)
+            PX0 p' -> sym (unionMaybeNothingR f (lookupPos p' l1))
+            PX1 p' -> sym (unionMaybeNothingR f (lookupPos p' r1))
+        PNode _ l2 r2 -> case p of
+            POne -> Refl
+            PX0 p' -> lookupPosUnionWith f p' l1 l2
+            PX1 p' -> lookupPosUnionWith f p' r1 r2
+
+-- | Adjusting a 'BinNat' key applies @f@ to the stored value (if any) at that key.
+lookupBinAdjustSame ::
+    forall v.
+    foreach (f :: v -> v) ->
+    foreach (k :: BinNat) ->
+    foreach (m :: NatMap v) ->
+    lookupBin k (adjustBin f k m) :~: fmapMaybe f (lookupBin k m)
+lookupBinAdjustSame f k m = case m of
+    MkNatMap _ pm -> case k of
+        BZero -> Refl
+        BPos p -> lookupPosAdjustSame f p pm
+
+-- | Adjusting a 'BinNat' key leaves lookups at distinct keys unchanged.
+lookupBinAdjustOther ::
+    forall v.
+    foreach (f :: v -> v) ->
+    foreach (q :: BinNat) ->
+    foreach (k :: BinNat) ->
+    Not (q :~: k) ->
+    foreach (m :: NatMap v) ->
+    lookupBin q (adjustBin f k m) :~: lookupBin q m
+lookupBinAdjustOther f q k neq m = case m of
+    MkNatMap _ pm -> case k of
+        BZero -> case q of
+            BZero -> absurd (neq Refl)
+            BPos _ -> Refl
+        BPos p -> case q of
+            BZero -> Refl
+            BPos q' -> lookupPosAdjustOther f q' p (\eq -> neq (cong BPos eq)) pm
+
+-- | Looking up a 'BinNat' key in a union combines both lookups with 'unionMaybe'.
+lookupBinUnionWith ::
+    forall v.
+    foreach (f :: v -> v -> v) ->
+    foreach (k :: BinNat) ->
+    foreach (m1 :: NatMap v) ->
+    foreach (m2 :: NatMap v) ->
+    lookupBin k (unionWithNat f m1 m2) :~: unionMaybe f (lookupBin k m1) (lookupBin k m2)
+lookupBinUnionWith f k m1 m2 = case m1 of
+    MkNatMap _ pm1 -> case m2 of
+        MkNatMap _ pm2 -> case k of
+            BZero -> Refl
+            BPos p -> lookupPosUnionWith f p pm1 pm2
+
+-- | Looking up any 'Nat' key in an empty 'NatMap' returns 'Nothing'.
+lookupNatEmpty ::
+    forall v.
+    foreach (n :: Nat) ->
+    lookupNat n (MkNatMap Nothing PEmpty :: NatMap v) :~: Nothing
+lookupNatEmpty n = case Reveal (natToBin n) Refl of
+    Reveal b Refl -> lookupBinEmpty @v b
+
+-- | Looking up a 'Nat' key immediately after inserting it returns the inserted value.
+lookupNatInsertSame ::
+    forall v.
+    foreach (n :: Nat) ->
+    foreach (val :: v) ->
+    foreach (m :: NatMap v) ->
+    lookupNat n (insertNat n val m) :~: Just val
+lookupNatInsertSame n val m = case Reveal (natToBin n) Refl of
+    Reveal b Refl -> lookupBinInsertSame b val m
+
+-- | Inserting a distinct 'Nat' key leaves lookups for @q@ unchanged.
+lookupNatInsertOther ::
+    forall v.
+    foreach (q :: Nat) ->
+    foreach (n :: Nat) ->
+    Not (q :~: n) ->
+    foreach (val :: v) ->
+    foreach (m :: NatMap v) ->
+    lookupNat q (insertNat n val m) :~: lookupNat q m
+lookupNatInsertOther q n neq val m = case Reveal (natToBin q) Refl of
+    Reveal bq Refl -> case Reveal (natToBin n) Refl of
+        Reveal bn Refl ->
+            lookupBinInsertOther bq bn (\beq -> neq (natToBinInj q n beq)) val m
+
+-- | Looking up a 'Nat' key immediately after deleting it returns 'Nothing'.
+lookupNatDeleteSame ::
+    forall v.
+    foreach (n :: Nat) ->
+    foreach (m :: NatMap v) ->
+    lookupNat n (deleteNat n m) :~: Nothing
+lookupNatDeleteSame n m = case Reveal (natToBin n) Refl of
+    Reveal b Refl -> lookupBinDeleteSame b m
+
+-- | Deleting a distinct 'Nat' key leaves lookups for @q@ unchanged.
+lookupNatDeleteOther ::
+    forall v.
+    foreach (q :: Nat) ->
+    foreach (n :: Nat) ->
+    Not (q :~: n) ->
+    foreach (m :: NatMap v) ->
+    lookupNat q (deleteNat n m) :~: lookupNat q m
+lookupNatDeleteOther q n neq m = case Reveal (natToBin q) Refl of
+    Reveal bq Refl -> case Reveal (natToBin n) Refl of
+        Reveal bn Refl ->
+            lookupBinDeleteOther bq bn (\beq -> neq (natToBinInj q n beq)) m
+
+-- | Adjusting a 'Nat' key applies @f@ to the stored value (if any) at that key.
+lookupNatAdjustSame ::
+    forall v.
+    foreach (f :: v -> v) ->
+    foreach (n :: Nat) ->
+    foreach (m :: NatMap v) ->
+    lookupNat n (adjustNat f n m) :~: fmapMaybe f (lookupNat n m)
+lookupNatAdjustSame f n m = case Reveal (natToBin n) Refl of
+    Reveal b Refl -> lookupBinAdjustSame f b m
+
+-- | Adjusting a 'Nat' key leaves lookups at distinct 'Nat' keys unchanged.
+lookupNatAdjustOther ::
+    forall v.
+    foreach (f :: v -> v) ->
+    foreach (q :: Nat) ->
+    foreach (n :: Nat) ->
+    Not (q :~: n) ->
+    foreach (m :: NatMap v) ->
+    lookupNat q (adjustNat f n m) :~: lookupNat q m
+lookupNatAdjustOther f q n neq m = case Reveal (natToBin q) Refl of
+    Reveal bq Refl -> case Reveal (natToBin n) Refl of
+        Reveal bn Refl ->
+            lookupBinAdjustOther f bq bn (\beq -> neq (natToBinInj q n beq)) m
+
+-- | Looking up a 'Nat' key in a union combines both lookups with 'unionMaybe'.
+lookupNatUnionWith ::
+    forall v.
+    foreach (f :: v -> v -> v) ->
+    foreach (n :: Nat) ->
+    foreach (m1 :: NatMap v) ->
+    foreach (m2 :: NatMap v) ->
+    lookupNat n (unionWithNat f m1 m2) :~: unionMaybe f (lookupNat n m1) (lookupNat n m2)
+lookupNatUnionWith f n m1 m2 = case Reveal (natToBin n) Refl of
+    Reveal b Refl -> lookupBinUnionWith f b m1 m2
+
+-- | 'mapNatMap' commutes with 'lookupNat'.
+lookupNatMap ::
+    forall v w.
+    foreach (f :: v -> w) ->
+    foreach (n :: Nat) ->
+    foreach (m :: NatMap v) ->
+    lookupNat n (mapNatMap f m) :~: fmapMaybe f (lookupNat n m)
+lookupNatMap f n m = case Reveal (natToBin n) Refl of
+    Reveal b Refl -> lookupBinMap f b m

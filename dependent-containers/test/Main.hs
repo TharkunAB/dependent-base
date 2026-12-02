@@ -246,17 +246,41 @@ main = do
     assertBool "natMap delete 5 size" (NM.sizeNatMap nm1 == 2)
     assertBool "natMap delete 5 absent" (NM.lookupNat 5 nm1 == Nothing)
     assertBool "natMap delete preserves 12" (NM.lookupNat 12 nm1 == Just True)
+    let nmAdj = NM.adjustNat not 12 nm1
+    assertBool "natMap adjust 12" (NM.lookupNat 12 nmAdj == Just False)
+    assertBool "natMap adjust preserves 0" (NM.lookupNat 0 nmAdj == Just True)
+    let nmA = NM.fromListNat ((0, 1 :: Nat) : (5, 2) : (12, 3) : [])
+        nmB = NM.fromListNat ((5, 10 :: Nat) : (7, 4) : [])
+        nmU = NM.unionWithNat plus nmA nmB
+    assertBool "natMap unionWith 0" (NM.lookupNat 0 nmU == Just 1)
+    assertBool "natMap unionWith 5 combined" (NM.lookupNat 5 nmU == Just 12)
+    assertBool "natMap unionWith 7" (NM.lookupNat 7 nmU == Just 4)
+    assertBool "natMap unionWith 12" (NM.lookupNat 12 nmU == Just 3)
+    assertBool "natMap foldrWithKeyNat sum" (NM.foldrWithKeyNat (\k v acc -> plus (plus k v) acc) 0 nmU == 44)
     let emptyM :: NM.NatMap Bool
         emptyM = NM.MkNatMap Nothing NM.PEmpty
+        nmOne = NM.insertBin (NM.BPos NM.POne) True emptyM
     case ( NM.binNatRoundTrip 11
          , NM.lookupBinEmpty @Bool NM.BZero
          , NM.lookupBinInsertSame (NM.BPos (NM.PX1 NM.POne)) True emptyM
          , NM.lookupBinInsertOther NM.BZero (NM.BPos NM.POne) (\case {}) True emptyM
-         , NM.lookupBinDeleteSame (NM.BPos NM.POne) (NM.insertBin (NM.BPos NM.POne) True emptyM)
+         , NM.lookupBinDeleteSame (NM.BPos NM.POne) nmOne
          , NM.lookupBinDeleteOther (NM.BPos (NM.PX0 NM.POne)) (NM.BPos NM.POne) (\case {}) (NM.insertBin (NM.BPos (NM.PX0 NM.POne)) False emptyM)
-         , NM.lookupBinMap not (NM.BPos NM.POne) (NM.insertBin (NM.BPos NM.POne) True emptyM)
+         , NM.lookupBinAdjustSame not (NM.BPos NM.POne) nmOne
+         , NM.lookupBinAdjustOther not NM.BZero (NM.BPos NM.POne) (\case {}) nmOne
+         , NM.lookupBinUnionWith (\x _ -> x) (NM.BPos NM.POne) nmOne emptyM
+         , NM.lookupBinMap not (NM.BPos NM.POne) nmOne
+         , NM.lookupNatEmpty @Bool 3
+         , NM.lookupNatInsertSame 5 True emptyM
+         , NM.lookupNatInsertOther 0 1 (\case {}) True emptyM
+         , NM.lookupNatDeleteSame 5 (NM.insertNat 5 True emptyM)
+         , NM.lookupNatDeleteOther 0 1 (\case {}) (NM.insertNat 0 True emptyM)
+         , NM.lookupNatAdjustSame not 5 (NM.insertNat 5 True emptyM)
+         , NM.lookupNatAdjustOther not 0 1 (\case {}) (NM.insertNat 0 True emptyM)
+         , NM.lookupNatUnionWith (\x _ -> x) 5 (NM.insertNat 5 True emptyM) emptyM
+         , NM.lookupNatMap not 5 (NM.insertNat 5 True emptyM)
          ) of
-        (Refl, Refl, Refl, Refl, Refl, Refl, Refl) -> pure ()
+        (Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl, Refl) -> pure ()
 
     -- Exercise size-indexed 2-3 finger tree Seq (cons, snoc, deep splits, viewL/viewR, O(log n) indexSeq, mapSeq, toVecSeq)
     let seq10 =
