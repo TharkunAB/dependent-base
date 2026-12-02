@@ -16,6 +16,7 @@ import Data.Fin.Dependent (Fin (..))
 import Data.Iso.Dependent qualified as Iso
 import Data.Lattice.FixedPoint.Dependent qualified as Lfp
 import Data.Lattice.Order.Dependent qualified as LatOrd
+import Data.List.Dependent (size (..))
 import Data.List.Dependent.All qualified as All
 import Data.List.NonEmpty.Dependent (NonEmpty (..))
 import Data.List.Thinning.Dependent qualified as Thin
@@ -23,6 +24,7 @@ import Data.Nat.Dependent (LE (..), Nat (..), maxNat (..), plus (..))
 import Data.Nat.Order.Dependent qualified as NatOrd
 import Data.Relation.Dependent qualified as Rel
 import Data.Relation.Rewriting.Dependent qualified as Rw
+import Data.Relation.WellFounded.Dependent qualified as Wf
 import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Type.Equality.Dependent (Inspect (..), (:~:) (Refl))
 import Data.Vec.Dependent (Vec (..))
@@ -738,8 +740,45 @@ checkLatticeOrder =
                    )
      in boolOk && natOk
 
+checkWellFounded :: Bool
+checkWellFounded =
+    let one :: Nat
+        one = Succ Zero
+        three :: Nat
+        three = Succ (Succ one)
+        xs0 :: [Nat]
+        xs0 = [Zero, one, three]
+        -- Prove LE Zero n for all n via strong induction on Nat (halving/decrementing)
+        zeroLeAll :: foreach (n :: Nat) -> LE Zero n
+        zeroLeAll =
+            Wf.strongIndNat @(\n -> LE Zero n)
+                ( \n ih -> case n of
+                    Zero -> LEZero
+                    Succ Zero -> LEZero
+                    Succ (Succ k) -> case ih k (LESucc (NatOrd.ltToLe (NatOrd.leToLtSucc (NatOrd.leRefl k)))) of
+                        LEZero -> LEZero
+                )
+        -- Prove every list has LE Zero (size xs) via measureInd on size
+        listMeasureProof :: foreach (xs :: [Nat]) -> LE Zero (size xs)
+        listMeasureProof =
+            Wf.measureInd @size @(\xs -> LE Zero (size xs))
+                (\xs -> Reveal (size xs) Refl)
+                ( \xs ih -> case xs of
+                    [] -> LEZero
+                    _ : rest -> case ih rest (NatOrd.leToLtSucc (NatOrd.leRefl (size rest))) of
+                        LEZero -> LEZero
+                )
+        accStepOk = case Wf.accStep (Wf.wfNat three) (LESucc (LESucc (LESucc LEZero))) of
+            Wf.Acc _ -> True
+        invOk = case Wf.measureWf @size (\xs -> Reveal (size xs) Refl) [Zero, three] of
+            Wf.Acc _ -> True
+     in (case zeroLeAll three of LEZero -> True)
+            && (case listMeasureProof xs0 of LEZero -> True)
+            && accStepOk
+            && invOk
+
 main :: IO ()
 main =
-    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder
+    if checkIso && checkRelation && checkAlgebra && checkCategory && checkNatOrder && checkFixedPoint && checkRewriting && checkThinning && checkLatticeOrder && checkWellFounded
         then pure ()
         else fail "dependent-math test suite failed"

@@ -28,6 +28,7 @@ library
     Data.Nat.Order.Dependent
     Data.Relation.Dependent
     Data.Relation.Rewriting.Dependent
+    Data.Relation.WellFounded.Dependent
 
   other-modules:
     Data.Algebra.Dependent.Internal
