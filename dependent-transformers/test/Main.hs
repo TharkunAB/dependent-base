@@ -7,6 +7,26 @@
 
 module Main (main) where
 
+import Control.Monad.Chain.Dependent (
+    bindDecEither,
+    bindDecMaybe,
+    bindEitherDep2,
+    bindExceptTDep,
+    bindMaybeDep2,
+    bindSigmaEitherDep,
+    bindSigmaMaybeDep,
+    decToEither,
+    decToMaybe,
+    guardEither,
+    guardMaybe,
+    mapErrorEither,
+    noteMaybe,
+    withEitherDep,
+    withMaybeDep,
+    withSigmaMaybeDep,
+    (>>=!),
+    (>>=?),
+ )
 import Control.Monad.Lawful.Dependent (
     Identity (..),
     LawfulMonad (..),
@@ -22,9 +42,23 @@ import Control.Monad.Trans.Except.Dependent (
     catchE,
     catchPure,
     catchThrow,
+    decExceptT,
+    exceptT,
+    guardExceptT,
+    hoistEither,
+    hoistEitherLeft,
+    hoistEitherRight,
+    noteExceptJust,
+    noteExceptNothing,
+    noteExceptT,
     runExceptT,
     throwBind,
     throwE,
+    withExceptComp,
+    withExceptId,
+    withExceptPure,
+    withExceptT,
+    withExceptThrow,
  )
 import Control.Monad.Trans.Identity.Dependent (
     IdentityT (..),
@@ -68,9 +102,13 @@ import Control.Monad.Trans.Writer.Dependent (
     tellAppend,
     tellMempty,
  )
+import Data.Bool.Dependent (not (..))
+import Data.Decision (DecEq (..))
 import Data.Nat.Dependent (Nat (..), plus (..))
+import Data.Sigma.Dependent (Sigma (Pair))
 import Data.Type.Equality.Dependent ((:~:) (Refl))
-import Prelude (Bool (..), Either (..), IO, Maybe (..), String, error, id, pure, putStrLn, ($), (<>), (==))
+import Data.Vec.Dependent (SomeVec, Vec (..), replicateVec, toListVec)
+import Prelude (Bool (..), Either (..), IO, Maybe (..), String, error, id, pure, putStrLn, ($), (&&), (<>), (==))
 
 assertBool :: String -> Bool -> IO ()
 assertBool _ True = pure ()
@@ -206,6 +244,68 @@ main = do
             , MkExceptTEq Refl
             , MkExceptTEq Refl
             ) -> pure ()
+    -- Structured-error ExceptT laws (withExceptT, noteExceptT, hoistEither)
+    case ( withExceptPure @Bool @Bool @Identity @Nat @not two
+         , withExceptThrow @Bool @Bool @Identity @Nat @not True
+         , withExceptId @Bool @Identity @Nat eComp
+         , withExceptComp @Bool @Bool @Bool @Identity @Nat @not @not eComp
+         , noteExceptNothing @Bool @Identity @Nat True
+         , noteExceptJust @Bool @Identity @Nat True two
+         , hoistEitherLeft @Bool @Identity @Nat True
+         , hoistEitherRight @Bool @Identity @Nat two
+         ) of
+        ( MkExceptTEq Refl
+            , MkExceptTEq Refl
+            , MkExceptTEq Refl
+            , MkExceptTEq Refl
+            , MkExceptTEq Refl
+            , MkExceptTEq Refl
+            , MkExceptTEq Refl
+            , MkExceptTEq Refl
+            ) -> pure ()
+    assertBool
+        "withExceptT/noteExceptT/hoistEither/decExceptT/guardExceptT/exceptT"
+        ( runIdentity (runExceptT (withExceptT not (noteExceptT True (Nothing :: Maybe Nat)))) == Left False
+            && runIdentity (runExceptT (hoistEither (Right two :: Either Bool Nat))) == Right two
+            && runIdentity (runExceptT (decExceptT True (decEq two two))) == Right Refl
+            && runIdentity (runExceptT (guardExceptT True False)) == Left True
+            && runIdentity (exceptT (\_ -> MkIdentity Zero) (\n -> MkIdentity (Succ n)) eComp) == three
+        )
+
+    -- Retained-argument-friendly Maybe / Either / Sigma / Dec / ExceptT chaining
+    let maybeChain :: Maybe [Nat]
+        maybeChain =
+            Just two >>=? \n ->
+                Just one >>=? \k ->
+                    bindDecMaybe (decEq (plus n k) three) $ \Refl ->
+                        Just (toListVec (replicateVec n k))
+        eitherChain :: Either String [Nat]
+        eitherChain =
+            noteMaybe "missing n" (Just two) >>=! \n ->
+                noteMaybe "missing k" (Just one) >>=! \k ->
+                    bindDecEither "sum mismatch" (decEq (plus n k) three) $ \Refl ->
+                        Right (toListVec (replicateVec n k))
+        sigmaMaybe :: Maybe (SomeVec Nat)
+        sigmaMaybe = Just (Pair two (VCons one (VCons two VNil)))
+        sigmaEither :: Either String (SomeVec Nat)
+        sigmaEither = Right (Pair two (VCons one (VCons two VNil)))
+        exceptChain :: ExceptT String Identity [Nat]
+        exceptChain =
+            bindExceptTDep (noteExceptT "missing" (Just two)) $ \n ->
+                bindExceptTDep (decExceptT "neq" (decEq n two)) $ \Refl ->
+                    mPure (toListVec (replicateVec n one))
+    assertBool "bindMaybeDep chain" (maybeChain == Just [one, one])
+    assertBool "bindMaybeDep2" (bindMaybeDep2 (Just two) (Just one) (\n k -> Just (toListVec (replicateVec n k))) == Just [one, one])
+    assertBool "withMaybeDep" (withMaybeDep (Just two) [] (\n -> toListVec (replicateVec n Zero)) == [Zero, Zero])
+    assertBool "guardMaybe / decToMaybe" (guardMaybe True == Just () && decToMaybe (decEq two two) == Just Refl)
+    assertBool "bindEitherDep chain" (eitherChain == Right [one, one])
+    assertBool "bindEitherDep2" (bindEitherDep2 (Right two :: Either String Nat) (Right one) (\n k -> Right (toListVec (replicateVec n k))) == Right [one, one])
+    assertBool "withEitherDep / mapErrorEither" (withEitherDep (mapErrorEither (<> "!") (Left "err" :: Either String Nat)) (\e -> e) (\_ -> "") == "err!")
+    assertBool "guardEither / decToEither" (guardEither "bad" False == Left "bad" && decToEither "neq" (decEq one two) == Left "neq")
+    assertBool "withSigmaMaybeDep" (withSigmaMaybeDep sigmaMaybe [] (\n v -> toListVec (replicateVec n (case v of VCons x _ -> x; VNil -> Zero))) == [one, one])
+    assertBool "bindSigmaMaybeDep" (bindSigmaMaybeDep sigmaMaybe (\n v -> Just (toListVec (replicateVec n (case v of VCons x _ -> x; VNil -> Zero)))) == Just [one, one])
+    assertBool "bindSigmaEitherDep" (bindSigmaEitherDep sigmaEither (\n v -> Right (toListVec (replicateVec n (case v of VCons x _ -> x; VNil -> Zero)))) == Right [one, one])
+    assertBool "bindExceptTDep" (runIdentity (runExceptT exceptChain) == Right [one, one])
 
     -- 4-layer composed stack: StateT Nat (ExceptT Bool (ReaderT Nat Identity))
     assertBool "4-layer stack execution" (runStack sampleStack one two == Right (Succ three, Succ three))

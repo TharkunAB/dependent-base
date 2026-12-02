@@ -21,6 +21,7 @@ build-type: Simple
 
 library
   exposed-modules:
+    Control.Monad.Chain.Dependent
     Control.Monad.Lawful.Dependent
     Control.Monad.Trans.Except.Dependent
     Control.Monad.Trans.Identity.Dependent

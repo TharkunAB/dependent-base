@@ -23,16 +23,38 @@ module Control.Monad.Trans.Except.Dependent (
     -- * Exception operations and type-level bridges
     throwE,
     catchE,
+    withExceptT,
+    noteExceptT,
+    hoistEither,
+    decExceptT,
+    guardExceptT,
+    exceptT,
     ThrowOp,
     RunCatchStep,
     CatchStep,
     CatchOp,
+    RunWithExceptStep,
+    WithExceptStep,
+    WithExceptOp,
+    ErrorId,
+    ErrorComp,
+    NoteEither,
+    NoteExceptOp,
+    HoistEitherOp,
 
     -- * Verified exception algebraic laws
     throwBind,
     catchPure,
     catchThrow,
     catchAssoc,
+    withExceptPure,
+    withExceptThrow,
+    withExceptId,
+    withExceptComp,
+    noteExceptNothing,
+    noteExceptJust,
+    hoistEitherLeft,
+    hoistEitherRight,
 ) where
 
 import Control.Monad.Lawful.Dependent (
@@ -46,9 +68,10 @@ import Control.Monad.Lawful.Dependent (
     PureFun,
     PureOp,
  )
+import Data.Decision (Dec (..))
 import Data.Kind (Type)
-import Data.Type.Equality.Dependent (U)
-import Prelude (Either (..))
+import Data.Type.Equality.Dependent (Matchability, U)
+import Prelude (Bool (..), Either (..), Maybe (..))
 
 -- | Exception monad transformer layering error @e@ over monad @m@.
 data ExceptT (e :: Type) (m :: Type -> Type) (a :: Type) = MkExceptT (m (Either e a))
@@ -274,6 +297,42 @@ catchE (MkExceptT mx) h =
             )
         )
 
+-- | Map a structured error transformation @f :: e -> e'@ over an 'ExceptT' computation.
+withExceptT :: forall e e' m a. (LawfulMonad m) => (e -> e') -> ExceptT e m a -> ExceptT e' m a
+withExceptT f (MkExceptT mx) =
+    MkExceptT
+        ( mBind
+            mx
+            ( \res -> case res of
+                Left err -> mPure (Left (f err))
+                Right val -> mPure (Right val)
+            )
+        )
+
+-- | Lift a 'Maybe' into 'ExceptT', attaching structured error @err@ on 'Nothing'.
+noteExceptT :: forall e m a. (LawfulMonad m) => e -> Maybe a -> ExceptT e m a
+noteExceptT err Nothing = throwE err
+noteExceptT _ (Just x) = mPure x
+
+-- | Lift a pure 'Either' value directly into 'ExceptT'.
+hoistEither :: forall e m a. (LawfulMonad m) => Either e a -> ExceptT e m a
+hoistEither res = MkExceptT (mPure res)
+
+-- | Lift a 'Dec' decision into 'ExceptT', failing with structured error @err@ on 'No'.
+decExceptT :: forall e m p. (LawfulMonad m) => e -> Dec p -> ExceptT e m p
+decExceptT err (No _) = throwE err
+decExceptT _ (Yes pf) = mPure pf
+
+-- | Guard a boolean condition inside 'ExceptT', failing with structured error @err@ when 'False'.
+guardExceptT :: forall e m. (LawfulMonad m) => e -> Bool -> ExceptT e m ()
+guardExceptT err False = throwE err
+guardExceptT _ True = mPure ()
+
+-- | Eliminate an 'ExceptT' computation into the underlying monad @m@.
+exceptT :: forall e m a b. (LawfulMonad m) => (e -> m b) -> (a -> m b) -> ExceptT e m a -> m b
+exceptT onErr onOk (MkExceptT mx) =
+    mBind mx (\res -> case res of Left err -> onErr err; Right val -> onOk val)
+
 -- | Type-level bridge for 'throwE'.
 type ThrowOp :: forall (e :: Type) (m :: Type -> Type) (a :: Type). e -> ExceptT e m a
 type ThrowOp @e @m @a err = MkExceptT (PureOp m (Either e a) (Left err))
@@ -397,3 +456,211 @@ catchAssoc mx = case mx of
                     )
                 )
             )
+
+-- | Type-level 'Either' case split for 'withExceptT'.
+type RunWithExceptStep ::
+    forall {mf :: Matchability}.
+    forall (m :: Type -> Type) (e :: Type) (e' :: Type) (a :: Type) ->
+    (e %mf -> e') ->
+    Either e a ->
+    m (Either e' a)
+type family RunWithExceptStep m e e' a f res where
+    RunWithExceptStep m e e' a f (Left err) = PureOp m (Either e' a) (Left (f err))
+    RunWithExceptStep m e e' a _ (Right val) = PureOp m (Either e' a) (Right val)
+
+-- | Type-level lambda wrapping 'RunWithExceptStep'.
+type WithExceptStep ::
+    forall {mf :: Matchability} (e :: Type) (e' :: Type) (m :: Type -> Type) (a :: Type).
+    (e %mf -> e') -> Either e a %U -> m (Either e' a)
+type WithExceptStep @e @e' @m @a f = \res -> RunWithExceptStep m e e' a f res
+
+-- | Type-level bridge for 'withExceptT'.
+type WithExceptOp ::
+    forall {mf :: Matchability} (e :: Type) (e' :: Type) (m :: Type -> Type) (a :: Type).
+    (e %mf -> e') -> ExceptT e m a -> ExceptT e' m a
+type WithExceptOp @e @e' @m @a f mx =
+    MkExceptT (BindOp m (Either e a) (Either e' a) (UnExceptT mx) (WithExceptStep @e @e' @m @a f))
+
+-- | Type-level identity function on error type @e@ for 'withExceptId'.
+type ErrorId :: forall (e :: Type). e %U -> e
+type ErrorId @e = \err -> err
+
+-- | Type-level composition of error transformations for 'withExceptComp'.
+type ErrorComp ::
+    forall {mf :: Matchability} {mg :: Matchability} (e :: Type) (e1 :: Type) (e2 :: Type).
+    (e1 %mg -> e2) -> (e %mf -> e1) -> e %U -> e2
+type ErrorComp @e @e1 @e2 g f = \err -> g (f err)
+
+-- | Type-level conversion from 'Maybe' to 'Either' with error @err@.
+type family NoteEither (e :: Type) (a :: Type) (err :: e) (mx :: Maybe a) :: Either e a where
+    NoteEither e a err Nothing = Left err
+    NoteEither e a _ (Just x) = Right x
+
+-- | Type-level bridge for 'noteExceptT'.
+type NoteExceptOp :: forall (e :: Type) (m :: Type -> Type) (a :: Type). e -> Maybe a -> ExceptT e m a
+type NoteExceptOp @e @m @a err mx = MkExceptT (PureOp m (Either e a) (NoteEither e a err mx))
+
+-- | Type-level bridge for 'hoistEither'.
+type HoistEitherOp :: forall (e :: Type) (m :: Type -> Type) (a :: Type). Either e a -> ExceptT e m a
+type HoistEitherOp @e @m @a res = MkExceptT (PureOp m (Either e a) res)
+
+-- | Structured-error law: @withExceptT f (pure x) == pure x@.
+withExceptPure ::
+    forall {mf :: Matchability} e e' m a (f :: e %mf -> e').
+    (LawfulMonad m) =>
+    foreach (x :: a) ->
+    MonadEq
+        (ExceptT e' m)
+        a
+        (WithExceptOp @e @e' @m @a f (PureOp (ExceptT e m) a x))
+        (PureOp (ExceptT e' m) a x)
+withExceptPure x =
+    MkExceptTEq (mLeftId @m @(Either e a) @(Either e' a) @(Right x) @(WithExceptStep @e @e' @m @a f))
+
+-- | Structured-error law: @withExceptT f (throwE err) == throwE (f err)@.
+withExceptThrow ::
+    forall {mf :: Matchability} e e' m a (f :: e %mf -> e').
+    (LawfulMonad m) =>
+    foreach (err :: e) ->
+    MonadEq
+        (ExceptT e' m)
+        a
+        (WithExceptOp @e @e' @m @a f (ThrowOp @e @m @a err))
+        (ThrowOp @e' @m @a (f err))
+withExceptThrow err =
+    MkExceptTEq (mLeftId @m @(Either e a) @(Either e' a) @(Left err) @(WithExceptStep @e @e' @m @a f))
+
+-- | Structured-error functor identity law: @withExceptT id mx == mx@.
+withExceptId ::
+    forall e m a.
+    (LawfulMonad m) =>
+    foreach (mx :: ExceptT e m a) ->
+    MonadEq
+        (ExceptT e m)
+        a
+        (WithExceptOp @e @e @m @a (ErrorId @e) mx)
+        mx
+withExceptId mx = case mx of
+    MkExceptT inner ->
+        MkExceptTEq
+            ( mTrans
+                @m
+                @(Either e a)
+                @(BindOp m (Either e a) (Either e a) inner (WithExceptStep @e @e @m @a (ErrorId @e)))
+                @(BindOp m (Either e a) (Either e a) inner (PureFun m (Either e a)))
+                @inner
+                ( mBindCong
+                    @m
+                    @(Either e a)
+                    @(Either e a)
+                    @inner
+                    @(WithExceptStep @e @e @m @a (ErrorId @e))
+                    @(PureFun m (Either e a))
+                    inner
+                    (mRefl @m @(Either e a) @inner)
+                    ( \res -> case res of
+                        Left err -> mRefl @m @(Either e a) @(PureOp m (Either e a) (Left err))
+                        Right val -> mRefl @m @(Either e a) @(PureOp m (Either e a) (Right val))
+                    )
+                )
+                (mRightId @m @(Either e a) inner)
+            )
+
+-- | Structured-error functor composition law: @withExceptT g (withExceptT f mx) == withExceptT (g . f) mx@.
+withExceptComp ::
+    forall {mf :: Matchability} {mg :: Matchability} e e1 e2 m a (f :: e %mf -> e1) (g :: e1 %mg -> e2).
+    (LawfulMonad m) =>
+    foreach (mx :: ExceptT e m a) ->
+    MonadEq
+        (ExceptT e2 m)
+        a
+        (WithExceptOp @e1 @e2 @m @a g (WithExceptOp @e @e1 @m @a f mx))
+        (WithExceptOp @e @e2 @m @a (ErrorComp @e @e1 @e2 g f) mx)
+withExceptComp mx = case mx of
+    MkExceptT inner ->
+        MkExceptTEq
+            ( mTrans
+                @m
+                @(Either e2 a)
+                @(BindOp m (Either e1 a) (Either e2 a) (BindOp m (Either e a) (Either e1 a) inner (WithExceptStep @e @e1 @m @a f)) (WithExceptStep @e1 @e2 @m @a g))
+                @(BindOp m (Either e a) (Either e2 a) inner (BindComp @m @(Either e a) @(Either e1 a) @(Either e2 a) (WithExceptStep @e @e1 @m @a f) (WithExceptStep @e1 @e2 @m @a g)))
+                @(BindOp m (Either e a) (Either e2 a) inner (WithExceptStep @e @e2 @m @a (ErrorComp @e @e1 @e2 g f)))
+                ( mAssoc
+                    @m
+                    @(Either e a)
+                    @(Either e1 a)
+                    @(Either e2 a)
+                    @(WithExceptStep @e @e1 @m @a f)
+                    @(WithExceptStep @e1 @e2 @m @a g)
+                    inner
+                )
+                ( mBindCong
+                    @m
+                    @(Either e a)
+                    @(Either e2 a)
+                    @inner
+                    @(BindComp @m @(Either e a) @(Either e1 a) @(Either e2 a) (WithExceptStep @e @e1 @m @a f) (WithExceptStep @e1 @e2 @m @a g))
+                    @(WithExceptStep @e @e2 @m @a (ErrorComp @e @e1 @e2 g f))
+                    inner
+                    (mRefl @m @(Either e a) @inner)
+                    ( \res -> case res of
+                        Left err ->
+                            mLeftId @m @(Either e1 a) @(Either e2 a) @(Left (f err)) @(WithExceptStep @e1 @e2 @m @a g)
+                        Right val ->
+                            mLeftId @m @(Either e1 a) @(Either e2 a) @(Right val) @(WithExceptStep @e1 @e2 @m @a g)
+                    )
+                )
+            )
+
+-- | Lifting 'Nothing' with 'noteExceptT' equals 'throwE'.
+noteExceptNothing ::
+    forall e m a.
+    (LawfulMonad m) =>
+    foreach (err :: e) ->
+    MonadEq
+        (ExceptT e m)
+        a
+        (NoteExceptOp @e @m @a err Nothing)
+        (ThrowOp @e @m @a err)
+noteExceptNothing err =
+    MkExceptTEq (mRefl @m @(Either e a) @(PureOp m (Either e a) (Left err)))
+
+-- | Lifting 'Just' with 'noteExceptT' equals 'mPure'.
+noteExceptJust ::
+    forall e m a.
+    (LawfulMonad m) =>
+    foreach (err :: e) ->
+    foreach (x :: a) ->
+    MonadEq
+        (ExceptT e m)
+        a
+        (NoteExceptOp @e @m @a err (Just x))
+        (PureOp (ExceptT e m) a x)
+noteExceptJust _ x =
+    MkExceptTEq (mRefl @m @(Either e a) @(PureOp m (Either e a) (Right x)))
+
+-- | Hoisting 'Left' equals 'throwE'.
+hoistEitherLeft ::
+    forall e m a.
+    (LawfulMonad m) =>
+    foreach (err :: e) ->
+    MonadEq
+        (ExceptT e m)
+        a
+        (HoistEitherOp @e @m @a (Left err))
+        (ThrowOp @e @m @a err)
+hoistEitherLeft err =
+    MkExceptTEq (mRefl @m @(Either e a) @(PureOp m (Either e a) (Left err)))
+
+-- | Hoisting 'Right' equals 'mPure'.
+hoistEitherRight ::
+    forall e m a.
+    (LawfulMonad m) =>
+    foreach (x :: a) ->
+    MonadEq
+        (ExceptT e m)
+        a
+        (HoistEitherOp @e @m @a (Right x))
+        (PureOp (ExceptT e m) a x)
+hoistEitherRight x =
+    MkExceptTEq (mRefl @m @(Either e a) @(PureOp m (Either e a) (Right x)))
