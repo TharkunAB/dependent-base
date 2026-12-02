@@ -796,6 +796,8 @@ checkEnv =
         s2 = Env.renToSub th2
         s3 :: Env.Sub Fin (Succ Zero) (Succ Zero)
         s3 = Env.idFinSub n1
+        f3 :: Fin (Succ (Succ (Succ Zero)))
+        f3 = FS FZ
         vecOk =
             (case Env.selectVecId v3 of Refl -> True)
                 && (case Env.selectVecComp th1 th2 v3 of Refl -> True)
@@ -809,7 +811,7 @@ checkEnv =
                 && (case Env.lookupMapSub (\x -> FS x) FZ s1 of Refl -> True)
                 && (case Env.mapSubSelect (\x -> FS x) th2 s1 of Refl -> True)
                 && (case Env.lookupRenToSub th1 (FS FZ) of Refl -> True)
-                && (case Env.lookupIdFinSub (Succ (Succ (Succ Zero))) (FS FZ) of Refl -> True)
+                && (case Env.lookupIdFinSub (Succ (Succ (Succ Zero))) f3 of Refl -> True)
                 && (case Env.lookupCompFinSub s1 s2 FZ of Refl -> True)
                 && (case Env.idFinSubL (Succ (Succ (Succ Zero))) s1 of Refl -> True)
                 && (case Env.idFinSubR (Succ (Succ Zero)) s1 of Refl -> True)
