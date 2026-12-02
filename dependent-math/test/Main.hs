@@ -424,7 +424,34 @@ checkFixedPoint =
                     _ -> error "shape"
                 ) of
                 Pair fp (Lfp.MkIsInvLeastPrefixedPoint _ Refl _) -> fp == [True, True]
-     in tierOk && upOk && lfpOk && gfpOk && invLfpOk
+        invDualSys :: Lfp.InvDualFiniteHeightSystem Bool (\_ -> ()) (\q -> BoolLeBot q False) BoolLeBot (\_ -> False) boolSlackDown
+        invDualSys =
+            Lfp.MkInvDualFiniteHeightSystem
+                (\_ -> Reveal False Refl)
+                (\b -> Reveal (boolSlackDown b) Refl)
+                (\_ () -> ())
+                (\case False -> \_ -> BBF; True -> \_ -> BBT)
+                (\_ () qSound _ -> qSound)
+                ( \x y () () yx -> case x of
+                    False -> case y of
+                        False -> Yes Refl
+                        True -> case yx of {}
+                    True -> case y of
+                        False -> No (\case {})
+                        True -> Yes Refl
+                )
+                ( \x y () () yx neq -> case x of
+                    False -> case y of
+                        False -> absurd (neq Refl)
+                        True -> case yx of {}
+                    True -> case y of
+                        False -> LESucc LEZero
+                        True -> absurd (neq Refl)
+                )
+        invGfpOk =
+            case Lfp.invGreatestPostfixedPoint invDualSys True () (\_ -> BBT) of
+                Pair fp (Lfp.MkIsInvGreatestPostfixedPoint () Refl _) -> not fp
+     in tierOk && upOk && lfpOk && gfpOk && invLfpOk && invGfpOk
 
 data BoolLeTop (x :: Bool) (y :: Bool) where
     BTF :: BoolLeTop False y

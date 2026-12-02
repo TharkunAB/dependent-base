@@ -32,6 +32,12 @@ module Data.Lattice.FixedPoint.Dependent (
     OpLE (..),
     greatestPostfixedPoint,
 
+    -- * Invariant-guarded dual greatest postfixed point
+    IsInvGreatestPostfixedPoint (..),
+    InvGreatestPostfixedPoint,
+    InvDualFiniteHeightSystem (..),
+    invGreatestPostfixedPoint,
+
     -- * Pointwise list lifting
     ListLE (..),
     listLERefl,
@@ -397,6 +403,131 @@ greatestPostfixedPoint
                         ( MkIsGreatestPostfixedPoint
                             post
                             (\qPost -> case maxAll (MkOpLE qPost) of MkOpLE qFp -> qFp)
+                        )
+
+-- | Proof that @fp@ satisfies invariant @inv@, is a fixed point of @step@, and lies above every @sound@ target.
+data
+    IsInvGreatestPostfixedPoint
+        (a :: Type)
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (fp :: a)
+    where
+    MkIsInvGreatestPostfixedPoint ::
+        forall a (inv :: a %U -> Type) (sound :: a %U -> Type) (le :: a -> a -> Type) (step :: a %U -> a) (fp :: a).
+        inv fp ->
+        step fp :~: fp ->
+        (forall {q :: a}. sound q -> le q fp) ->
+        IsInvGreatestPostfixedPoint a inv sound le step fp
+
+-- | A runtime element paired with its invariant-guarded greatest-fixed-point proof.
+type InvGreatestPostfixedPoint
+    (a :: Type)
+    (inv :: a %U -> Type)
+    (sound :: a %U -> Type)
+    (le :: a -> a -> Type)
+    (step :: a %U -> a) =
+    some (fp :: a) | IsInvGreatestPostfixedPoint a inv sound le step fp
+
+{- | Dual specification of an invariant-preserving deflationary finite-height
+iteration system whose deflationarity, dominance above @sound@ targets,
+equality decision, and slack decrease only need to hold on states satisfying
+@inv@.
+-}
+data
+    InvDualFiniteHeightSystem
+        (a :: Type)
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (slack :: a %U -> Nat)
+    where
+    MkInvDualFiniteHeightSystem ::
+        forall
+            a
+            (inv :: a %U -> Type)
+            (sound :: a %U -> Type)
+            (le :: a -> a -> Type)
+            (step :: a %U -> a)
+            (slack :: a %U -> Nat).
+        -- | Indexed runtime evaluator for @step@.
+        (foreach (x :: a) -> Inspect (step x)) ->
+        -- | Indexed runtime evaluator for @slack@.
+        (foreach (x :: a) -> Inspect (slack x)) ->
+        -- | Preservation of invariant @inv@ across @step@.
+        (foreach (x :: a) -> inv x -> inv (step x)) ->
+        -- | Deflationarity on invariant-satisfying states: @step x <= x@.
+        (foreach (x :: a) -> inv x -> le (step x) x) ->
+        -- | Dominance preservation above @sound@ targets: @q <= x@ implies @q <= step x@.
+        ( foreach (x :: a) ->
+          forall {q :: a}.
+          inv x ->
+          sound q ->
+          le q x ->
+          le q (step x)
+        ) ->
+        -- | Decidable equality on comparable invariant-satisfying pairs @y <= x@.
+        ( foreach (x :: a) ->
+          foreach (y :: a) ->
+          inv x ->
+          inv y ->
+          le y x ->
+          Dec (x :~: y)
+        ) ->
+        -- | Strict decrease of @slack@ along strict downward steps between invariant states.
+        ( foreach (x :: a) ->
+          foreach (y :: a) ->
+          inv x ->
+          inv y ->
+          le y x ->
+          Not (x :~: y) ->
+          LTNat (slack y) (slack x)
+        ) ->
+        InvDualFiniteHeightSystem a inv sound le step slack
+
+{- | Compute an invariant-guarded greatest fixed point starting from @top@,
+preserving @inv@ and lying above every @sound@ target, by dualizing via
+'OpLE' to 'invLeastPrefixedPoint'.
+-}
+invGreatestPostfixedPoint ::
+    forall
+        a
+        (inv :: a %U -> Type)
+        (sound :: a %U -> Type)
+        (le :: a -> a -> Type)
+        (step :: a %U -> a)
+        (slack :: a %U -> Nat).
+    InvDualFiniteHeightSystem a inv sound le step slack ->
+    foreach (top :: a) ->
+    inv top ->
+    (forall {q :: a}. sound q -> le q top) ->
+    InvGreatestPostfixedPoint a inv sound le step
+invGreatestPostfixedPoint
+    (MkInvDualFiniteHeightSystem evalStep evalSlack invPres defl dom decEqGe slackStrict)
+    top
+    invTop
+    topAbove =
+        let dualSys :: InvFiniteHeightSystem a inv sound (OpLE le) step slack
+            dualSys =
+                MkInvFiniteHeightSystem
+                    evalStep
+                    evalSlack
+                    invPres
+                    (\x invX -> MkOpLE (defl x invX))
+                    (\x invX sq (MkOpLE qLeX) -> MkOpLE (dom x invX sq qLeX))
+                    (\x y invX invY (MkOpLE yLeX) -> decEqGe x y invX invY yLeX)
+                    (\x y invX invY (MkOpLE yLeX) neq -> slackStrict x y invX invY yLeX neq)
+         in case invLeastPrefixedPoint dualSys top invTop (\sq -> MkOpLE (topAbove sq)) of
+                Pair fp (MkIsInvLeastPrefixedPoint invFp eqFp aboveAll) ->
+                    Pair
+                        fp
+                        ( MkIsInvGreatestPostfixedPoint
+                            invFp
+                            eqFp
+                            (\sq -> case aboveAll sq of MkOpLE qLeFp -> qLeFp)
                         )
 
 -- | Pointwise lifting of a binary preorder @le@ to equal-length lists.
