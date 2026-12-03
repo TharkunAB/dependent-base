@@ -30,6 +30,7 @@ module Data.List.Thinning.Dependent (
     insertLookupThick,
 
     -- * Natural-number shifting and thickening algebra
+    maybeSucc (..),
     shiftVar (..),
     thick (..),
     shiftVarLt,
@@ -54,6 +55,7 @@ module Data.List.Thinning.Dependent (
     shiftVarThick,
 
     -- * Bounded Fin shifting and constructive thickening
+    maybeFS (..),
     shiftFinAt (..),
     thickFin (..),
     finToNatShift,
@@ -85,6 +87,8 @@ import Data.List.Dependent (size (..))
 import Data.List.Thinning.Dependent.Internal (
     Thin (..),
     compThin (..),
+    maybeFS (..),
+    maybeSucc (..),
     shiftFinAt (..),
     shiftVar (..),
     thick (..),
