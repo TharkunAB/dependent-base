@@ -68,6 +68,7 @@ import Data.Trie.Dependent qualified as Trie
 import Data.Type.Equality.Dependent ((:~:) (Refl))
 import Data.Vec.Dependent (Vec (..), lookupVec)
 import Prelude (Either (..), IO, Int, Maybe (..), String, error, id, maxBound, minBound, negate, pure, putStrLn, (+), (<>), (==))
+import StreamLaws (streamLaws)
 
 assertBool :: String -> Bool -> IO ()
 assertBool _ True = pure ()
@@ -739,4 +740,5 @@ main = do
         "Deque.DDeep rear vector"
         (Dq.DDeep Zero Zero (VCons (1 :: Int) VNil) (error "strict-deque-rear") :: Dq.Deque (2 :: Nat) Int)
 
+    streamLaws
     putStrLn "dependent-containers-laws: ok"

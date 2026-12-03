@@ -32,6 +32,7 @@ library
     Data.Queue.Dependent
     Data.Sequence.Dependent
     Data.Set.Dependent
+    Data.Stream.Dependent
     Data.Tree.AVL.Dependent
     Data.Tree.BST.Dependent
     Data.Tree.Dependent
@@ -61,6 +62,7 @@ library
 test-suite dependent-containers-laws
   type: exitcode-stdio-1.0
   main-is: Main.hs
+  other-modules: StreamLaws
   hs-source-dirs: test
   default-language: GHC2024
   ghc-options: -Wall
